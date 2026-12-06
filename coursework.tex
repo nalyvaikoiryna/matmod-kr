@@ -1078,9 +1078,10 @@ Johnson A., Bulgarelli L., Pollard T., Horng S., Celi L.~A., Mark R. MIMIC-IV Cl
 \clearpage
 \uchapter{ДОДАТОК А. ПРОГРАМНА РЕАЛІЗАЦІЯ}
 
-Нижче наведено основну обчислювальну частину з файлу main.py: праві частини системи та один крок методу Рунге --- Кутти четвертого порядку.
+Нижче наведено основну обчислювальну частину з файлу main.py: праві частини системи, послідовне виконання кроків методу Рунге --- Кутти четвертого порядку та обчислення рівноваги.
 
 \noindent\textbf{Лістинг А.1. Основні обчислення моделі}
+\begin{spacing}{1}
 \begin{english}
 \begin{small}
 \begin{verbatim}
@@ -1100,15 +1101,80 @@ def rk4_step(t, state, h, a, b, k, m, eps):
     K3 = slope(t + h/2, state + h/2 * K2)
     K4 = slope(t + h, state + h * K3)
     return state + (h/6) * (K1 + 2*K2 + 2*K3 + K4)
+
+def rk4_solve(t_span, initial_state, n_steps,
+              a, b, k, m, eps):
+    t_start, t_end = t_span
+    h = (t_end - t_start) / n_steps
+    t = np.linspace(t_start, t_end, n_steps + 1)
+    states = np.zeros((n_steps + 1, len(initial_state)))
+    states[0] = initial_state
+    for i in range(n_steps):
+        states[i + 1] = rk4_step(
+            t[i], states[i], h, a, b, k, m, eps
+        )
+    return t, states
+
+def equilibrium(a, b, k, m, eps):
+    y_star = (-eps + np.sqrt(eps**2 + 4*a*b/(k*m))) / 2
+    x_star = m * y_star / b
+    return [x_star, y_star]
 \end{verbatim}
 \end{small}
 \end{english}
+\end{spacing}
 
-Програмний код чисельних експериментів, перевірки моделі на лабораторних аналізах і пробного підбору рівноваги розміщено у відкритому репозиторії:
+\clearpage
+\noindent\textbf{Лістинг А.2. Прогноз за повторними аналізами MIMIC-IV Demo}
 
-\begin{center}
-\url{https://github.com/nalyvaikoiryna/matmod-kr}
-\end{center}
+Уривок показує шлях від попереднього аналізу до прогнозу та абсолютних похибок. Перевірки вхідних даних і оформлення Excel опущено.
 
-У репозиторії також наведено вхідні таблиці, результати обчислень та інструкцію із запуску у файлі README.md.
+\begin{spacing}{1}
+\begin{english}
+\begin{small}
+\begin{verbatim}
+def forecast(start, days):
+    solution = solve_ivp(model, (0, days), start,
+                         t_eval=[days], rtol=1e-9, atol=1e-11)
+    if not solution.success:
+        raise RuntimeError(solution.message)
+    return solution.y[:, -1]
+
+def compare_visits(pairs):
+    rows = []
+    for person, visits in pairs.groupby("subject_id", sort=False):
+        visits = visits.sort_values("charttime")
+        for previous, current in zip(
+                visits.iloc[:-1].itertuples(),
+                visits.iloc[1:].itertuples()):
+            days = (current.charttime -
+                    previous.charttime).total_seconds() / 86400
+            start = (previous.tsh_uIU_mL,
+                     previous.ft4_ng_dL * FT4_FACTOR)
+            actual = (current.tsh_uIU_mL,
+                      current.ft4_ng_dL * FT4_FACTOR)
+            predicted = forecast(start, days)
+            for index, (hormone, _title, unit) in enumerate(HORMONES):
+                rows.append({
+                    "person": person, "days": days,
+                    "hormone": hormone, "unit": unit,
+                    "observed": actual[index],
+                    "predicted": predicted[index],
+                    "previous": start[index],
+                    "equilibrium": EQUILIBRIUM[index],
+                })
+    result = pd.DataFrame(rows)
+    result["model_error"] = (result.predicted - result.observed).abs()
+    result["previous_error"] = (result.previous - result.observed).abs()
+    result["equilibrium_error"] = (
+        result.equilibrium - result.observed).abs()
+    result = result.sort_values(["hormone", "days"],
+                                ascending=[False, True])
+    return result.reset_index(drop=True)
+\end{verbatim}
+\end{small}
+\end{english}
+\end{spacing}
+
+Повний код, вхідні дані, результати та інструкція із запуску доступні в репозиторії: \url{https://github.com/nalyvaikoiryna/matmod-kr}.
 \end{document}
