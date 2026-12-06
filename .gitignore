@@ -1,0 +1,27 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+
+# Проміжні файли LaTeX.
+*.aux
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+*.xdv
+
+# Додаткові графіки main.py, які не використано в coursework.tex.
+/phase_portrait.png
+/trajectory.png
+/tsh_*.png
+/t4_*.png
+/відхилення_*.png
+!/tsh_initial_states.png
+!/t4_initial_states.png
+
+# Робоча добірка джерел, не частина курсової або коду.
+/sources_with_access_dates.pdf

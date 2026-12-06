@@ -1,0 +1,1088 @@
+% !TeX program = xelatex
+% Редакція курсової, оновлено 03.12.2026. Компіляція: XeLaTeX або LuaLaTeX.
+% Рисунки зберігаються поряд із цим файлом. Зовнішні класи й .bib не потрібні.
+% Базове оформлення адаптовано з офіційного шаблону кафедри ПМА ФПСПМ КПІ:
+% https://pma.fpm.kpi.ua/uk/studentam/vipuskna-atestatsiya/vimogi-do-strukturi-ta-zmistu-diplomnoyi-roboti-bakalavra
+% Шаблон кафедри: 14 pt, Times New Roman, linespread 1.5, абзац 1.25 cm;
+% поля left 2.5 cm, right 1 cm, top/bottom 2 cm, номер угорі праворуч.
+% Дані керівника звірено з офіційною сторінкою кафедри ПМА 19.11.2026.
+% Уточніть оформлення в методичних вимогах саме вашої навчальної дисципліни.
+% Чисельні експерименти — main.py; порівняння з аналізами — clinical_validation/.
+\documentclass[a4paper,14pt,oneside]{extreport}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T2A]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage[english,ukrainian]{babel}
+  \usepackage{tempora}
+\else
+  \usepackage{fontspec}
+  \defaultfontfeatures{Ligatures=TeX}
+  \usepackage{polyglossia}
+  \setmainlanguage{ukrainian}
+  \setotherlanguage{english}
+  \IfFontExistsTF{Times New Roman}{
+    \setmainfont{Times New Roman}
+    \newfontfamily\cyrillicfont{Times New Roman}[Script=Cyrillic]
+  }{
+    % Portable Times-compatible fallback for the sandboxed in-app compiler.
+    \setmainfont{Tempora-Regular.otf}[BoldFont=Tempora-Bold.otf,ItalicFont=Tempora-Italic.otf,BoldItalicFont=Tempora-BoldItalic.otf]
+    \newfontfamily\cyrillicfont{Tempora-Regular.otf}[Script=Cyrillic,BoldFont=Tempora-Bold.otf,ItalicFont=Tempora-Italic.otf,BoldItalicFont=Tempora-BoldItalic.otf]
+  }
+\fi
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx,placeins}
+\usepackage[includehead,headsep=0pt,footskip=8pt,top=2cm,bottom=2cm,left=2.5cm,right=1cm,headheight=18pt]{geometry}
+\usepackage{indentfirst,setspace,fancyhdr}
+\usepackage{titlesec,tocloft}
+\usepackage{array,tabularx,longtable,booktabs}
+\usepackage{caption,enumitem,icomma}
+\usepackage{xurl}
+\usepackage[hidelinks,unicode]{hyperref}
+\hypersetup{pdftitle={Моделювання функціонування ендокринної системи за механізмом зворотного зв'язку},pdfsubject={Робоча редакція курсової роботи з математичного моделювання},pdfauthor={Наливайко Ірина}}
+\urlstyle{same}
+\linespread{1.5}
+\setlength{\parindent}{1.25cm}
+\setlength{\parskip}{0pt}
+\setlength{\emergencystretch}{2em}
+\fancypagestyle{plain}{\fancyhf{}\fancyhead[R]{\thepage}\renewcommand{\headrulewidth}{0pt}}
+\pagestyle{plain}
+\titleformat{\chapter}{\centering\normalsize\bfseries}{\thechapter}{0.5em}{\MakeUppercase}
+\titleformat{\section}{\normalsize}{\hspace{1.25cm}\thesection}{0.5em}{}
+\titleformat{\subsection}{\normalsize}{\hspace{1.25cm}\thesubsection}{0.5em}{}
+\titlespacing*{\chapter}{0pt}{0pt}{28pt}
+\titlespacing*{\section}{0pt}{21pt}{14pt}
+\titlespacing*{\subsection}{0pt}{14pt}{10pt}
+\setcounter{tocdepth}{1}
+\renewcommand{\contentsname}{ЗМІСТ}
+\renewcommand{\bibname}{СПИСОК ВИКОРИСТАНИХ ДЖЕРЕЛ}
+\renewcommand{\cftchapfont}{\normalfont}
+\renewcommand{\cftchappagefont}{\normalfont}
+\renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\cfttoctitlefont}{\hfill\normalsize\bfseries}
+\renewcommand{\cftaftertoctitle}{\hfill}
+\setlength{\cftbeforetoctitleskip}{0pt}
+\setlength{\cftaftertoctitleskip}{28pt}
+\setlength{\cftbeforechapskip}{0pt}
+\setlength{\cftbeforesecskip}{0pt}
+\numberwithin{equation}{chapter}
+\captionsetup[table]{justification=raggedright,singlelinecheck=false,labelsep=endash,font=small}
+\setlist[enumerate]{label=\arabic*),leftmargin=1.25cm,itemsep=2pt,topsep=4pt}
+\setlist[itemize]{label=\textendash,leftmargin=1.25cm,itemsep=2pt,topsep=4pt}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcommand{\uchapter}[1]{\chapter*{#1}\addcontentsline{toc}{chapter}{#1}}
+\newcommand{\dayunit}{\text{доба}}
+\newcommand{\mIU}{\text{мМО}}
+\newcommand{\pmol}{\text{пмоль}}
+\newcommand{\litre}{\text{л}}
+\newcommand{\experimentresult}{\par\smallskip\noindent\textbf{Підсумок експерименту.}\enspace\ignorespaces}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\RePart}{Re}
+\allowdisplaybreaks[2]
+\widowpenalty=10000
+\clubpenalty=10000
+\begin{document}
+\renewcommand{\contentsname}{ЗМІСТ}
+\renewcommand{\bibname}{СПИСОК ВИКОРИСТАНИХ ДЖЕРЕЛ}
+\renewcommand{\tablename}{Таблиця}
+\renewcommand{\figurename}{Рисунок}
+
+% Титульна сторінка курсової роботи: ФПСПМ / кафедра прикладної математики.
+% Керівник: Ладогубець Тетяна Сергіївна, старший викладач кафедри ПМА.
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{center}
+\textbf{МІНІСТЕРСТВО ОСВІТИ І НАУКИ УКРАЇНИ}\\[0.4cm]
+\textbf{НАЦІОНАЛЬНИЙ ТЕХНІЧНИЙ УНІВЕРСИТЕТ УКРАЇНИ}\\[0.1cm]
+\textbf{«КИЇВСЬКИЙ ПОЛІТЕХНІЧНИЙ ІНСТИТУТ\\ ІМЕНІ ІГОРЯ СІКОРСЬКОГО»}\\[0.8cm]
+Факультет програмних систем та прикладної математики\\[0.25cm]
+Кафедра прикладної математики
+\end{center}
+\vspace{2.7cm}
+\begin{center}
+\textbf{КУРСОВА РОБОТА}\\[0.55cm]
+на тему: \\[0.5cm]
+\textbf{«Моделювання функціонування ендокринної системи\\ за механізмом зворотного зв'язку»}
+\end{center}
+\vfill
+\begin{flushright}
+
+\noindent
+\begin{minipage}[t]{0.47\textwidth}
+    \vspace{0pt}
+    \raggedright
+    Виконала:\\
+    студентка 4-го курсу групи КМ-32\\
+    \textbf{Наливайко Ірина}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.47\textwidth}
+    \vspace{0pt}
+    \raggedleft
+    Керівник:\\[0.2cm]
+    старший викладач\\
+    кафедри прикладної математики\\[0.15cm]
+    \textbf{Ладогубець\\Тетяна Сергіївна}
+\end{minipage}
+
+\end{flushright}
+\vfill
+\begin{center}
+Київ --- 2026
+\end{center}
+\end{titlepage}
+\setcounter{page}{2}
+\begingroup
+\setstretch{1.15}
+\tableofcontents
+\endgroup
+\clearpage
+
+
+\uchapter{ПЕРЕЛІК УМОВНИХ ПОЗНАЧЕНЬ}
+\begin{longtable}{@{}L{3.0cm}L{13.0cm}@{}}
+\toprule
+Позначення & Зміст \\\midrule
+ТТГ & Тиреотропний гормон, що виділяється гіпофізом.\\
+Т4 & У цій роботі змінна Т4 описує саме вільний тироксин.\\
+$t$ & Час від початку спостереження, доби.\\
+$x(t)$ & Концентрація ТТГ, $\mIU/\litre$.\\
+$y(t)$ & Концентрація вільного Т4, $\pmol/\litre$.\\
+$a,b$ & Параметри надходження гормонів у моделі.\\
+$k,m$ & Коефіцієнти видалення ТТГ і вільного Т4 відповідно.\\
+$\varepsilon$ & Додатний параметр у функції пригнічення надходження ТТГ.\\
+$(x^*,y^*)$ & Стаціонарний стан системи.\\
+$J^*$ & Матриця Якобі, обчислена у стаціонарному стані.\\
+$\lambda_{1,2}$ & Власні значення матриці $J^*$.\\
+$D_y$ & Дискримінант рівняння для стаціонарної концентрації $y^*$.\\
+$D_\lambda$ & Дискримінант характеристичного рівняння.\\
+$\Delta_k$ & Дискримінант допоміжного квадратного рівняння для $k$.\\
+$\gamma$ & Коефіцієнт затухання малих коливань, $\dayunit^{-1}$.\\
+$\omega$ & Кутова частота малих коливань, рад/добу.\\
+$\nu$ & Звичайна частота малих коливань, коливань/добу.\\
+$T$ & Період малих коливань, доби.\\
+\bottomrule
+\end{longtable}
+
+\uchapter{ВСТУП}
+Тема роботи --- «Моделювання функціонування ендокринної системи за механізмом зворотного зв'язку». Досліджується взаємодія тиреотропного гормону (ТТГ) і вільного тироксину (Т4), яку описано системою двох диференціальних рівнянь.
+
+Мета роботи --- побудувати модель від'ємного зворотного зв'язку між ТТГ і вільним Т4 та визначити, як її параметри впливають на рівновагу, стійкість і повернення після збурення.
+
+Об'єкт дослідження --- гормональна регуляція щитоподібної залози. Предмет --- стаціонарні стани та динаміка двозмінної моделі цієї регуляції.
+
+Завдання роботи: сформулювати припущення, побудувати рівняння балансу, перевірити одиниці параметрів, знайти рівновагу, дослідити її стійкість і коливальні режими, виконати чисельні експерименти, перевірити збіжність методу та порівняти прогнози з лабораторними аналізами.
+
+Основні чисельні розрахунки виконано методом RK4. Для базового випадку перевірено порядок збіжності та зіставлено результат із RK45. Порівняно часову динаміку за чотирьох початкових станів, три режими повернення та чутливість стаціонарних концентрацій і часу повернення до параметрів.
+
+\chapter{Постановка задачі та теоретичні основи}
+\section{Постановка задачі}
+\textbf{Моделювання гормональної регуляції щитоподібної залози за механізмом зворотного зв’язку}
+
+Розглянути динамічну модель взаємодії тиреотропного гормону (ТТГ) і вільного тироксину (Т4), у якій ТТГ стимулює утворення тиреоїдного гормону, а зростання рівня останнього пригнічує секрецію ТТГ.
+
+Обмеження для КР: Базова модель зворотного зв’язку й аналіз її параметрів.
+
+\begin{enumerate}
+\item Дослідити зміну рівнів ТТГ і вільного Т4 у часі за різних початкових станів.
+\item Визначити стаціонарний стан моделі та перевірити, чи повертається система до нього після збурення.
+\item Встановити, як інтенсивність зворотного зв’язку впливає на швидкість і характер повернення до рівноваги.
+\item Дослідити вплив зміни продукції гормону щитоподібною залозою на обидві змінні моделі.
+\item Порівняти результати за різних швидкостей утворення та виведення гормонів.
+\item Оцінити чутливість висновків до значень параметрів і початкових умов; визначити основні обмеження моделі.
+\item За результатами моделювання пояснити, які параметри визначають рівноважний стан і швидкість реакції системи на збурення.
+\end{enumerate}
+
+\section{Механізм взаємодії ТТГ і вільного Т4}
+ТТГ виділяється гіпофізом і стимулює утворення гормонів щитоподібною залозою. Вільний Т4 --- частина тироксину, не зв'язана з білками крові. Зростання рівня тиреоїдних гормонів пригнічує секрецію ТТГ: так діє від'ємний зворотний зв'язок \cite{niddk}.
+
+Модель враховує два впливи: ТТГ посилює надходження Т4, а Т4 послаблює надходження ТТГ. Детальніша модель Berberich та співавторів враховує ТРГ як зовнішній вплив і перетворення Т4 у Т3 \cite{berberich}. Вибір саме ТТГ і вільного Т4 як змінних стану має аналог у двовимірній динамічній моделі Yang та співавторів \cite{yang}; Goede та співавтори також обмежили мінімальну модель зв'язком цих гормонів, прямо визнаючи важливу роль Т3 \cite{goede}. У цій роботі ТРГ і Т3 окремо не моделюються, а параметри задають узагальнені швидкості надходження та видалення двох гормонів.
+
+
+\section{Змінні та основні припущення}
+Незалежною змінною є час $t$, вимірюваний у добах. Змінні стану:
+\begin{equation}
+x(t)\;[\mIU/\litre],\qquad y(t)\;[\pmol/\litre].
+\end{equation}
+Вони описують усереднені концентрації ТТГ і вільного Т4 у крові. Приймаються такі припущення:
+\begin{enumerate}
+\item У моделі є дві змінні стану; інші гормони та проміжні механізми окремо не описуються.
+\item Розподіл гормонів і зв'язування Т4 з білками вважаються сталими. Для вільного Т4 описуються ефективні надходження та видалення.
+\item Надходження ТТГ додатне, зменшується зі зростанням поточного рівня Т4 і має скінченний максимум.
+\item Надходження Т4 пропорційне поточній концентрації ТТГ; окреме базове надходження не вводиться.
+\item Видалення кожного гормону пропорційне його концентрації. Коефіцієнти видалення можуть відрізнятися.
+\item Параметри сталі; часові запізнення, добові ритми й випадкові впливи не враховуються.
+\item Початкові концентрації невід'ємні, а всі параметри моделі додатні.
+\end{enumerate}
+
+
+\chapter{Побудова та аналітичне дослідження моделі}
+\section{Побудова рівнянь балансу}
+Швидкість зміни концентрації дорівнює надходженню мінус видалення. Додатна різниця означає зростання концентрації, від'ємна --- спадання.
+
+Видалення ТТГ задаємо як $kx$, $k>0$. Його надходження має спадати зі зростанням $y$. Функція $a/y$ задовольняє цю умову, але не визначена при $y=0$ і необмежена при $y\to0^+$. Тому вводимо $\varepsilon>0$:
+\begin{equation}
+S_x(y)=\frac{a}{y+\varepsilon},\qquad a>0.
+\end{equation}
+Для $y\geq0$ функція додатна й обмежена зверху значенням $a/\varepsilon$. Отже, максимальна швидкість надходження дорівнює $a/\varepsilon$.
+
+Для вільного Т4 пропорційне надходження описується виразом $bx$, а видалення --- $my$, де $b,m>0$. Отримуємо систему
+\begin{equation}\label{eq:model}
+\boxed{\begin{aligned}
+\frac{dx}{dt}&=\frac{a}{y+\varepsilon}-kx,\\
+\frac{dy}{dt}&=bx-my.
+\end{aligned}}
+\end{equation}
+Початкові умови: $x(0)=x_0$, $y(0)=y_0$.
+
+\section{Одиниці вимірювання параметрів}
+Квадратні дужки позначають одиниці вимірювання. Одиниці похідної --- концентрація, поділена на час:
+\begin{equation}
+\left[\frac{dx}{dt}\right]=\frac{\mIU}{\litre\cdot\dayunit},\qquad
+\left[\frac{dy}{dt}\right]=\frac{\pmol}{\litre\cdot\dayunit}.
+\end{equation}
+
+
+Оскільки $kx$ має одиниці швидкості зміни $x$, то
+\begin{equation}
+[k]=\frac{[dx/dt]}{[x]}
+=\frac{\mIU/(\litre\cdot\dayunit)}{\mIU/\litre}
+=\dayunit^{-1}.
+\end{equation}
+Аналогічно для другого гормону:
+\begin{equation}
+[m]=\frac{[dy/dt]}{[y]}=\dayunit^{-1}.
+\end{equation}
+У сумі $y+\varepsilon$ обидва доданки повинні мати однакові одиниці, тому
+\begin{equation}
+[\varepsilon]=[y]=\frac{\pmol}{\litre}.
+\end{equation}
+Із одиниць дробу $a/(y+\varepsilon)$ випливає
+\begin{equation}
+[a]=[dx/dt]\,[y+\varepsilon]
+=\frac{\mIU}{\litre\cdot\dayunit}\,
+\frac{\pmol}{\litre}
+=\frac{\mIU\cdot\pmol}{\litre^2\cdot\dayunit}.
+\end{equation}
+Із одиниць надходження $bx$ знаходимо
+\begin{equation}
+[b]=\frac{[dy/dt]}{[x]}
+=\frac{\pmol/(\litre\cdot\dayunit)}{\mIU/\litre}
+=\frac{\pmol}{\mIU\cdot\dayunit}.
+\end{equation}
+Одиниці всіх доданків узгоджені.
+
+\begin{table}[htbp]
+\caption{Параметри моделі та їхні одиниці}
+\label{tab:parameters}
+\centering\small
+\begin{tabularx}{\textwidth}{@{}C{2.4cm}X L{4.1cm}@{}}
+\toprule
+Параметр & Зміст & Одиниці\\\midrule
+$a$ & Масштаб функції надходження ТТГ & $\mIU\cdot\pmol/(\litre^2\cdot\dayunit)$\\
+$b$ & Пропорційність надходження Т4 рівню ТТГ & $\pmol/(\mIU\cdot\dayunit)$\\
+$k$ & Інтенсивність видалення ТТГ & $\dayunit^{-1}$\\
+$m$ & Інтенсивність видалення вільного Т4 & $\dayunit^{-1}$\\
+$\varepsilon$ & Параметр функції пригнічення & $\pmol/\litre$\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Визначення стаціонарного стану}
+У стаціонарному стані концентрації сталі, тому обидві похідні дорівнюють нулю:
+\begin{equation}\label{eq:stationary}
+\begin{cases}
+\displaystyle 0=\frac{a}{y^*+\varepsilon}-kx^*,\\[4pt]
+0=bx^*-my^*.
+\end{cases}
+\end{equation}
+Із другого рівняння отримуємо
+\begin{equation}\label{eq:xfromy}
+bx^*=my^*,\qquad x^*=\frac{m}{b}y^*.
+\end{equation}
+Підставляємо цей вираз у перше рівняння та зводимо до спільного знаменника:
+\begin{equation}
+\begin{aligned}
+0&=\frac{a}{y^*+\varepsilon}-\frac{kmy^*}{b},\\
+0&=\frac{ab-kmy^*(y^*+\varepsilon)}{b(y^*+\varepsilon)}.
+\end{aligned}
+\end{equation}
+Оскільки $b>0$, $\varepsilon>0$ та $y^*\geq0$, знаменник додатний. Отже, чисельник дорівнює нулю:
+\begin{equation}
+ab-km(y^*)^2-km\varepsilon y^*=0.
+\end{equation}
+Після ділення на $-km$ отримуємо квадратне рівняння
+\begin{equation}\label{eq:quadratic-y}
+(y^*)^2+\varepsilon y^*-\frac{ab}{km}=0.
+\end{equation}
+Його дискримінант і корені:
+\begin{equation}
+D_y=\varepsilon^2+\frac{4ab}{km},\qquad
+y^*_{1,2}=\frac{-\varepsilon\pm\sqrt{\varepsilon^2+\frac{4ab}{km}}}{2}.
+\end{equation}
+Оскільки всі параметри моделі додатні, виконується нерівність \(\sqrt{D_y}>\varepsilon\). Отже, квадратне рівняння має один додатний та один від’ємний корінь. Оскільки концентрації гормонів не можуть набувати від’ємних значень, для визначення стаціонарного стану розглядаємо лише додатний корінь:
+\begin{equation}\label{eq:equilibrium-y}
+\boxed{y^*=\frac{-\varepsilon+\sqrt{\varepsilon^2+\frac{4ab}{km}}}{2}>0,}
+\end{equation}
+\begin{equation}\label{eq:equilibrium-x}
+\boxed{x^*=\frac{m\left(-\varepsilon+\sqrt{\varepsilon^2+\frac{4ab}{km}}\right)}{2b}>0.}
+\end{equation}
+Рівновага єдина в невід'ємній області за додатних $a,b,k,m,\varepsilon$. У ній надходження й видалення врівноважені для обох гормонів.
+
+\section{Лінеаризація та матриця Якобі}
+Позначимо праві частини системи через
+\begin{equation}
+f(x,y)=\frac{a}{y+\varepsilon}-kx,\qquad g(x,y)=bx-my.
+\end{equation}
+Обчислюємо частинні похідні:
+\begin{equation}
+\frac{\partial f}{\partial x}=-k,\qquad
+\frac{\partial f}{\partial y}=-\frac{a}{(y+\varepsilon)^2},\qquad
+\frac{\partial g}{\partial x}=b,\qquad
+\frac{\partial g}{\partial y}=-m.
+\end{equation}
+Матриця Якобі:
+\begin{equation}
+J(x,y)=\begin{pmatrix}
+-k & \displaystyle-\frac{a}{(y+\varepsilon)^2}\\[5pt]
+b & -m
+\end{pmatrix}.
+\end{equation}
+У стаціонарному стані:
+\begin{equation}\label{eq:jacobian}
+J^*=\begin{pmatrix}
+-k & \displaystyle-\frac{a}{(y^*+\varepsilon)^2}\\[5pt]
+b & -m
+\end{pmatrix}.
+\end{equation}
+Для малих відхилень $u=x-x^*$, $v=y-y^*$ лінеаризована система має вигляд
+\begin{equation}\label{eq:linear}
+\begin{pmatrix}\dot u\\\dot v\end{pmatrix}
+=J^*\begin{pmatrix}u\\v\end{pmatrix}.
+\end{equation}
+
+\section{Перевірка локальної стійкості}
+Для дійсної матриці $2\times2$ умови $\tr J^*<0$ і $\det J^*>0$ означають, що дійсні частини обох власних значень від'ємні \cite[\S\,3.3]{teschl}. Для $J^*$ маємо:
+\begin{equation}
+\tr J^*=-k-m<0.
+\end{equation}
+Обчислюємо визначник:
+\begin{equation}
+\begin{aligned}
+\det J^*&=(-k)(-m)-\left(-\frac{a}{(y^*+\varepsilon)^2}\right)b\\
+&=km+\frac{ab}{(y^*+\varepsilon)^2}>0.
+\end{aligned}
+\end{equation}
+Обидва доданки у визначнику додатні й мають одиниці $\dayunit^{-2}$.
+
+Права частина гладка біля додатної рівноваги. Тому за методом лінеаризації стан \eqref{eq:equilibrium-y}--\eqref{eq:equilibrium-x} локально асимптотично стійкий \cite[наслідок~3.27]{teschl}. Достатньо малі збурення з часом зникають. Глобальна стійкість не досліджувалася.
+
+\section{Власні значення та характер повернення}
+Власні значення визначаються характеристичним рівнянням
+\begin{equation}
+\det(J^*-\lambda I)=0.
+\end{equation}
+Розкриваємо визначник:
+\begin{equation}
+\begin{aligned}
+0&=(-k-\lambda)(-m-\lambda)+\frac{ab}{(y^*+\varepsilon)^2},\\
+0&=\lambda^2+(k+m)\lambda+km+\frac{ab}{(y^*+\varepsilon)^2}.
+\end{aligned}
+\end{equation}
+Для цього квадратного рівняння
+\begin{equation}
+A=k+m,\qquad B=km+\frac{ab}{(y^*+\varepsilon)^2}.
+\end{equation}
+Дискримінант спрощується так:
+\begin{equation}
+\begin{aligned}
+D_\lambda&=(k+m)^2-4\left(km+\frac{ab}{(y^*+\varepsilon)^2}\right)\\
+&=k^2+2km+m^2-4km-\frac{4ab}{(y^*+\varepsilon)^2}\\
+&=(k-m)^2-\frac{4ab}{(y^*+\varepsilon)^2}.
+\end{aligned}
+\end{equation}
+Таким чином,
+\begin{equation}\label{eq:eigenvalues}
+\boxed{\lambda_{1,2}=-\frac{k+m}{2}\pm\frac{\sqrt{D_\lambda}}{2}.}
+\end{equation}
+
+Можливі три випадки:
+\begin{enumerate}
+\item $D_\lambda>0$: два різні від'ємні дійсні власні значення; стаціонарний стан є стійким вузлом.
+\item $D_\lambda=0$: повторне від'ємне власне значення $\lambda_1=\lambda_2=-(k+m)/2$. Це межа між вузловим і фокусним режимами; алгебрична кратність дорівнює двом.
+\item $D_\lambda<0$: комплексно-спряжені власні значення з від'ємною дійсною частиною; стаціонарний стан є стійким фокусом.
+\end{enumerate}
+За дійсних власних значень лінеаризований розв'язок не містить синусоїдальних складових.
+
+\section{Умова затухаючого коливального повернення}
+Комплексні власні значення виникають, коли $D_\lambda<0$. Отже,
+\begin{equation}
+(k-m)^2-\frac{4ab}{(y^*+\varepsilon)^2}<0,
+\end{equation}
+або, рівносильно,
+\begin{equation}\label{eq:oscillation}
+\boxed{\frac{4ab}{(y^*+\varepsilon)^2}>(k-m)^2.}
+\end{equation}
+Умова \eqref{eq:oscillation} визначає коливальне повернення після малого збурення.
+
+Як міру сили зворотного зв'язку поблизу рівноваги введемо добуток модулів позадіагональних елементів $J^*$:
+\begin{equation}\label{eq:feedback-strength}
+G=|J^*_{12}J^*_{21}|=\frac{ab}{(y^*+\varepsilon)^2},\qquad D_\lambda=(k-m)^2-4G.
+\end{equation}
+Якщо $k=m$, то $D_\lambda=-4G<0$ і $\omega=\sqrt{G}$.
+
+
+\section{Швидкість затухання, частота та період}
+У випадку $D_\lambda<0$ виконується $\sqrt{D_\lambda}=i\sqrt{-D_\lambda}$. Переписуємо власні значення:
+\begin{equation}
+\lambda_{1,2}=-\frac{k+m}{2}\pm i\frac{\sqrt{-D_\lambda}}{2}
+=-\gamma\pm i\omega.
+\end{equation}
+Зіставлення дійсної та уявної частин дає
+\begin{equation}\label{eq:gammaomega}
+\boxed{\gamma=\frac{k+m}{2},\qquad
+\omega=\frac12\sqrt{\frac{4ab}{(y^*+\varepsilon)^2}-(k-m)^2}.}
+\end{equation}
+Малі відхилення містять складові $e^{-\gamma t}\cos(\omega t)$ та $e^{-\gamma t}\sin(\omega t)$. Множник $e^{-\gamma t}$ задає затухання, $\omega$ --- кутову частоту. Одиниці $\gamma$ --- $\dayunit^{-1}$, $\omega$ --- рад/добу.
+
+За один повний цикл аргумент змінюється на $2\pi$, тому
+\begin{equation}
+\omega T=2\pi,\qquad
+\boxed{T=\frac{2\pi}{\omega}.}
+\end{equation}
+Звичайна частота є оберненою до періоду:
+\begin{equation}\label{eq:frequency}
+\boxed{\nu=\frac1T=\frac{\omega}{2\pi}
+=\frac1{4\pi}\sqrt{\frac{4ab}{(y^*+\varepsilon)^2}-(k-m)^2}.}
+\end{equation}
+Одиниці $T$ --- доби; одиниці $\nu$ --- коливань за добу. Формули \eqref{eq:gammaomega}--\eqref{eq:frequency} описують малі коливання поблизу рівноваги.
+
+\subsection{Вираження частоти лише через параметри}
+Щоб усунути $y^*$ із формули частоти, використовуємо \eqref{eq:equilibrium-y}:
+\begin{equation}
+\begin{aligned}
+y^*+\varepsilon
+&=\frac{-\varepsilon+\sqrt{\varepsilon^2+\frac{4ab}{km}}}{2}+\varepsilon\\
+&=\frac{\varepsilon+\sqrt{\varepsilon^2+\frac{4ab}{km}}}{2}.
+\end{aligned}
+\end{equation}
+Піднесення до квадрата дає
+\begin{equation}
+(y^*+\varepsilon)^2
+=\frac{\left(\varepsilon+\sqrt{\varepsilon^2+\frac{4ab}{km}}\right)^2}{4}.
+\end{equation}
+Отже,
+\begin{equation}
+\frac{4ab}{(y^*+\varepsilon)^2}
+=\frac{16ab}{\left(\varepsilon+\sqrt{\varepsilon^2+\frac{4ab}{km}}\right)^2}.
+\end{equation}
+Остаточно:
+\begin{equation}\label{eq:frequency-parameters}
+\boxed{\nu=\frac1{4\pi}\sqrt{
+\frac{16ab}{\left(\varepsilon+\sqrt{\varepsilon^2+\frac{4ab}{km}}\right)^2}
+-(k-m)^2}.}
+\end{equation}
+Формула залежить лише від $a,b,k,m,\varepsilon$ і застосовується за строго додатного підкореневого виразу.
+
+\addtocontents{toc}{\protect\newpage}
+\chapter{Чисельні методи та результати експериментів}
+\section{Побудова демонстраційного набору параметрів}
+Для порівняння режимів задаємо спільну цільову рівновагу
+\begin{equation}
+x^*=2\ \mIU/\litre,\qquad y^*=12\ \pmol/\litre
+\end{equation}
+і фіксуємо
+\begin{equation}
+m=0{,}1\ \dayunit^{-1},\qquad \varepsilon=24\ \pmol/\litre.
+\end{equation}
+Параметри обрано для демонстрації режимів моделі, без підбору за вимірюваннями. Значення $m=0{,}1$ задає характерний час видалення $1/m=10$ діб. У першому сценарії $k=m$, тому $D_\lambda<0$ і рівновага є стійким фокусом. Вибір $\varepsilon=24=2y^*$ дає $y^*/(y^*+\varepsilon)=1/3$ та спрощує розрахунок меж між режимами.
+
+Із умов рівноваги \eqref{eq:stationary} отримуємо формули підбору
+\begin{equation}\label{eq:calibration}
+b=\frac{my^*}{x^*},\qquad a=kx^*(y^*+\varepsilon).
+\end{equation}
+Звідси
+\begin{equation}
+b=\frac{0{,}1\cdot12}{2}=0{,}6\ \frac{\pmol}{\mIU\cdot\dayunit}.
+\end{equation}
+У вибраних одиницях числове значення $a=k\cdot2\cdot36=72k$.
+
+Параметри $k$ і $a$ змінюємо разом, щоб порівнювати режими за однакової рівноваги. При незалежній зміні одного параметра рівновагу потрібно перерахувати.
+
+\section{Значення коефіцієнта k для різних режимів}
+Підставимо обрані значення та залежність $a=72k$ у дискримінант. У наступних числових поліномах $k$ означає числове значення коефіцієнта в $\dayunit^{-1}$:
+\begin{equation}
+\begin{aligned}
+D_\lambda
+&=(k-0{,}1)^2-\frac{4\cdot72k\cdot0{,}6}{(12+24)^2}\\
+&=(k-0{,}1)^2-\frac{2}{15}k\\
+&=k^2-\frac13k+\frac1{100}.
+\end{aligned}
+\end{equation}
+Межі між режимами визначаються умовою $D_\lambda=0$:
+\begin{equation}
+k^2-\frac13k+\frac1{100}=0
+\quad\Longleftrightarrow\quad
+300k^2-100k+3=0.
+\end{equation}
+Дискримінант цього допоміжного рівняння:
+\begin{equation}
+\Delta_k=(-100)^2-4\cdot300\cdot3=6400,\qquad \sqrt{\Delta_k}=80.
+\end{equation}
+Обидва корені:
+\begin{equation}
+k_{1,2}=\frac{100\pm80}{600},\qquad
+k_1=\frac1{30},\quad k_2=\frac3{10}.
+\end{equation}
+Відповідні коефіцієнти мають одиниці $\dayunit^{-1}$. Дискримінант факторизується:
+\begin{equation}
+D_\lambda=\left(k-\frac1{30}\right)\left(k-\frac3{10}\right).
+\end{equation}
+Між коренями множники мають різні знаки, поза ними --- однакові. Знаки $D_\lambda$ та відповідні режими наведено в таблиці~\ref{tab:signs}.
+
+\begin{table}[htbp]
+\caption{Режими для обраної сім'ї параметрів}
+\label{tab:signs}
+\centering\small
+\begin{tabularx}{\textwidth}{@{}L{4.7cm}C{2.0cm}X@{}}
+\toprule
+Числове значення $k$ & Знак $D_\lambda$ & Локальна поведінка\\\midrule
+$0<k<1/30$ & $+$ & Стійкий вузол\\
+$k=1/30$ & $0$ & Повторне від'ємне власне значення\\
+$1/30<k<3/10$ & $-$ & Стійкий фокус\\
+$k=3/10$ & $0$ & Повторне від'ємне власне значення\\
+$k>3/10$ & $+$ & Стійкий вузол\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Межі отримано для сім'ї зі спільною рівновагою $(2;12)$. Значення $k=0{,}3$ --- одна з двох меж.
+
+\section{Три сценарії для порівняння}
+Як представників режимів обираємо $k=0{,}1$, $0{,}3$ та $0{,}5\ \dayunit^{-1}$. Відповідні значення $a$ обчислюються за \eqref{eq:calibration}. У всіх сценаріях $m=0{,}1$, $b=0{,}6$, $\varepsilon=24$ у встановлених одиницях.
+
+\begin{table}[htbp]
+\caption{Демонстраційні сценарії зі спільною рівновагою}
+\label{tab:scenarios}
+\centering\small
+\begin{tabularx}{\textwidth}{@{}L{3.1cm}C{1.2cm}C{1.4cm}X@{}}
+\toprule
+Режим & $k$ & $a$ & Власні значення\\\midrule
+Стійкий фокус & $0{,}1$ & $7{,}2$ & $-0{,}1\pm0{,}057735i$\\
+Повторний корінь & $0{,}3$ & $21{,}6$ & $\lambda_1=\lambda_2=-0{,}2$\\
+Стійкий вузол & $0{,}5$ & $36$ & $-0{,}147247$ та $-0{,}452753$\\
+\bottomrule
+\end{tabularx}
+\end{table}
+Коефіцієнт $k$ і власні значення в таблиці~\ref{tab:scenarios} вимірюються в $\dayunit^{-1}$, а $a$ --- у $\mIU\cdot\pmol/(\litre^2\cdot\dayunit)$.
+
+Для першого сценарію безпосередньо перевіряємо
+\begin{equation}
+D_\lambda=-\frac{4\cdot7{,}2\cdot0{,}6}{36^2}
+\approx-0{,}013333\ \dayunit^{-2}.
+\end{equation}
+Дійсна частина дорівнює $-0{,}1$, модуль уявної --- $0{,}057735\ \dayunit^{-1}$. Поблизу рівноваги очікуються затухаючі коливання.
+
+
+\section{Початкові умови та перевірка правих частин}
+Для першого експерименту задаємо
+\begin{equation}
+x(0)=2{,}2\ \mIU/\litre,\qquad y(0)=12\ \pmol/\litre.
+\end{equation}
+Збурюємо лише ТТГ: підвищуємо його на $10\%$ відносно $x^*=2$. Т4 і параметри залишаємо незмінними, тому стаціонарний стан зберігається.
+
+У стані $(2;12)$ обидві праві частини дорівнюють нулю:
+\begin{equation}
+\frac{7{,}2}{12+24}-0{,}1\cdot2=0,\qquad
+0{,}6\cdot2-0{,}1\cdot12=0.
+\end{equation}
+У початковому збуреному стані:
+\begin{equation}
+\begin{aligned}
+\dot x(0)&=\frac{7{,}2}{12+24}-0{,}1\cdot2{,}2=-0{,}02,\\
+\dot y(0)&=0{,}6\cdot2{,}2-0{,}1\cdot12=0{,}12.
+\end{aligned}
+\end{equation}
+Одиниці $\dot x$ --- $\mIU/(\litre\cdot\dayunit)$, $\dot y$ --- $\pmol/(\litre\cdot\dayunit)$. Знаки похідних задають початкове спадання ТТГ і зростання Т4. Програмна функція правих частин для стану $(2{,}2;12)$ після округлення до двох десяткових знаків дала ті самі значення $\dot x(0)=-0{,}02$ та $\dot y(0)=0{,}12$.
+
+\section{Метод чисельного розв'язання}
+Для інтегрування системи~\eqref{eq:model} реалізовано класичний метод Рунге--Кутти четвертого порядку (RK4) з фіксованим кроком \cite{fnc}. Основні розрахунки виконано на проміжку $[0;120]$ діб із кроком $h=0{,}1$ доби. Для зіставлення використано бібліотечний метод RK45 у SciPy.
+
+\section{Умови та цілі чисельних експериментів}
+Базовий набір: $a_0=7{,}2$, $b_0=0{,}6$, $k_0=m_0=0{,}1$, $\varepsilon_0=24$ у встановлених одиницях. Його використано для перших трьох експериментів. У подальших порівняннях змінені параметри зазначено окремо. Розрахунки виконано програмою мовою Python, яка містить власну реалізацію RK4 та обчислює рівноваги, показники чутливості й час повернення.
+
+Для контролю базовий розв'язок власного RK4 зіставлено з результатом вбудованого методу RK45 функції \textnormal{solve\_ivp} бібліотеки SciPy. RK45 автоматично добирає внутрішній крок за оцінкою локальної похибки. Відносний допуск похибки ($\mathrm{rtol}=10^{-9}$) задає точність відносно поточного значення концентрації. Абсолютний допуск ($\mathrm{atol}=10^{-11}$) задає масштаб допустимої похибки в одиницях відповідної концентрації й особливо важливий для значень поблизу нуля. Максимальний внутрішній крок обмежено однією добою \cite{scipy}.
+
+Для базового набору проміжок $0\leq t\leq120$ діб охоплює 12 характерних часів затухання $1/\gamma=10$ діб і приблизно один період $T\approx108{,}83$ доби. На ньому простежується перехідний процес і наближення до рівноваги. Цей самий проміжок використано в усіх порівняннях параметрів.
+
+Результати обох методів зіставлено в 1201 спільному моменті з інтервалом $0{,}1$ доби. RK4 виконує $N=1200$ кроків.
+
+\begin{table}[htbp]
+\caption{Цілі та керовані зміни у виконаних експериментах}
+\label{tab:experiment-plan}
+\centering\small
+\begin{tabularx}{\textwidth}{@{}L{0.6cm}L{4.2cm}X X@{}}
+\toprule
+№ & Мета & Що змінюється & Що оцінюється\\\midrule
+1 & Дослідити реакцію на збурення ТТГ & Час за початкового стану $(2{,}2;12)$ & Концентрації, екстремуми, відхилення від рівноваги\\
+2 & Порівняти початкові стани & Збурення однієї координати в обидва боки & Часові й фазові графіки, максимальні відхилення та час повернення\\
+3 & Перевірити чисельні розрахунки & RK4, RK45 та зменшення кроку & Розбіжності розв’язків на спільній сітці\\
+4 & Порівняти три режими & $k$ і $a$ зі збереженням рівноваги & Форма перехідного процесу\\
+5 & Дослідити зворотний зв'язок & $\varepsilon=12$, $24$, $48$ & Рівновага, сила зв'язку, частота й час повернення\\
+6 & Оцінити чутливість до параметрів & Окремо $a$, $b$, $k$, $m$, $\varepsilon$ на $\pm20\%$ & Зміни рівноваги та часу повернення\\
+\bottomrule
+\end{tabularx}
+\end{table}
+\FloatBarrier
+
+\section{Часова динаміка та відхилення від рівноваги}
+У першому експерименті досліджуємо реакцію на підвищення ТТГ на $10\%$ при рівноважному рівні Т4. Збурення однієї змінної дає змогу простежити її вплив на іншу.
+
+Спочатку ТТГ спадає, а Т4 зростає відповідно до $\dot x(0)=-0{,}02$ та $\dot y(0)=0{,}12$ (рисунок~\ref{fig:time-series}). Після максимуму Т4 спадає; обидві концентрації наближаються до рівноваги.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.97\textwidth]{report_time_series.png}
+\caption{Часова динаміка після збурення ТТГ: початковий стан $(2{,}2;12)$, спільна рівновага $(2;12)$}
+\label{fig:time-series}
+\end{figure}
+
+\experimentresult
+На сітці з інтервалом $0{,}1$ доби максимум Т4 становить $12{,}419783\ \pmol/\litre$ при $t=9{,}1$ доби; мінімум ТТГ --- $1{,}997363\ \mIU/\litre$ при $t=36{,}4$ доби; пізніший мінімум Т4 --- $11{,}998197\ \pmol/\litre$ при $t=63{,}6$ доби. Часи екстремумів оцінено з точністю часової сітки. Кінцеві значення:
+\begin{equation}
+x(120)\approx2{,}00000099,\qquad y(120)\approx12{,}00000764.
+\end{equation}
+
+Відхилення $u=x-x^*$, $v=y-y^*$ мають ту саму форму графіків, але рівновага відповідає нулю. Для малих переходів нижче рівноваги збільшуємо масштаб: $20\leq t\leq70$, $-0{,}005\leq u\leq0{,}005$ для ТТГ; $45\leq t\leq110$, $-0{,}003\leq v\leq0{,}005$ для Т4 (рисунок~\ref{fig:deviation-zoom}). Одиниці відхилень ті самі, що й концентрацій.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.97\textwidth]{report_deviation_zoom.png}
+\caption{Збільшені ділянки відхилень від рівноваги: $u=x-2$ та $v=y-12$}
+\label{fig:deviation-zoom}
+\end{figure}
+
+Лінеаризація дає $\gamma=0{,}1\ \dayunit^{-1}$ та $\omega\approx0{,}057735\ \dayunit^{-1}$. За один період множник огинаючої малих коливань становить
+\begin{equation}
+e^{-\gamma T}\approx1{,}88\cdot10^{-5}.
+\end{equation}
+Швидке затухання пояснює малу амплітуду наступних коливань. Частота й огинаюча характеризують лінеаризацію; графіки отримано для повної нелінійної системи.
+\FloatBarrier
+
+
+\section{Динаміка за різних початкових станів}
+Для базових параметрів і рівноваги $(2;12)$ розглянуто початкові стани $(2{,}2;12)$, $(1{,}8;12)$, $(2;13)$ і $(2;11)$. Вони відповідають збуренням ТТГ на $\pm10\%$ або вільного Т4 на $\pm8{,}33\%$. Фазові траєкторії отримано методом RK45, а часові графіки та числові показники --- методом RK4 із кроком $0{,}1$ доби.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.97\textwidth]{report_phase_portrait.png}
+\caption{Фазові траєкторії за чотирьох початкових станів. Чорні точки позначають початкові стани, червона точка --- рівновагу}
+\label{fig:phase-portrait}
+\end{figure}
+
+На часових графіках (рисунок~\ref{fig:initial-time-series}) підвищення початкового ТТГ викликає зростання Т4, а підвищення початкового Т4 --- спад ТТГ. Зміна знака збурення змінює напрям початкової реакції. Усі чотири траєкторії наближаються до рівноваги.
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.94\textwidth]{tsh_initial_states.png}\par\medskip
+\includegraphics[width=0.94\textwidth]{t4_initial_states.png}
+\caption{Часова динаміка ТТГ (угорі) та вільного Т4 (унизу) за чотирьох початкових станів. Пунктир позначає відповідну рівноважну концентрацію}
+\label{fig:initial-time-series}
+\end{figure}
+
+Для моментів сітки $t_i=0,\,0{,}1,\,\ldots,\,120$ визначено відносні відхилення
+\begin{equation}\label{eq:relative-distance}
+r_x(t_i)=\frac{|x(t_i)-x^*|}{x^*},\qquad
+r_y(t_i)=\frac{|y(t_i)-y^*|}{y^*},\qquad
+r(t_i)=\max\{r_x(t_i),r_y(t_i)\}.
+\end{equation}
+Максимальні відхилення ТТГ і Т4 дорівнюють $100\max_i r_x(t_i)$ та $100\max_i r_y(t_i)$ у відсотках. Час повернення $\tau_{1\%}$ --- перший вузол, у якому та в усіх подальших вузлах до $120$ діб виконується $r(t_i)\leq0{,}01$. Його визначено з роздільністю $0{,}1$ доби.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Максимальні відхилення і час повернення за різних початкових станів}
+\label{tab:initial-metrics}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Стан $(x(0);y(0))$ & Макс. відхилення ТТГ, \% & Макс. відхилення Т4, \% & $\tau_{1\%}$, діб\\\midrule
+$(2{,}2;12)$ & $10{,}000$ & $3{,}498$ & $28{,}6$\\
+$(1{,}8;12)$ & $10{,}000$ & $3{,}495$ & $28{,}5$\\
+$(2;13)$ & $0{,}955$ & $8{,}333$ & $16{,}2$\\
+$(2;11)$ & $0{,}988$ & $8{,}333$ & $16{,}1$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\experimentresult
+За збурення ТТГ на $\pm10\%$ повернення триває $28{,}5$--$28{,}6$ доби, за збурення Т4 на $\pm8{,}33\%$ --- $16{,}1$--$16{,}2$ доби. Для кожного гормону зміна знака збурення дала різницю в один крок сітки. Ці часи характеризують саме наведені стани з їхніми амплітудами.
+\FloatBarrier
+
+\section{Контроль чисельних результатів}
+Для базового набору параметрів і початкового стану $(2{,}2;12)$ зіставлено власний RK4 та бібліотечний RK45 на $[0;120]$ діб. Для кожної концентрації обчислено найбільшу абсолютну розбіжність у спільних моментах часу (таблиця~\ref{tab:method-comparison}).
+
+\begin{table}[htbp]
+\caption{Максимальні розбіжності RK4 та RK45 при кроці RK4 $0{,}1$ доби}
+\label{tab:method-comparison}
+\centering\small
+\begin{tabularx}{\textwidth}{@{}X C{5.3cm}L{3.0cm}@{}}
+\toprule
+Змінна & Максимальна розбіжність & Одиниці\\\midrule
+ТТГ & $5{,}659113\cdot10^{-10}$ & $\mIU/\litre$\\
+Вільний Т4 & $3{,}065905\cdot10^{-9}$ & $\pmol/\litre$\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Додатково розраховано той самий базовий випадок методом RK4 із кроками $1$, $0{,}5$ та $0{,}25$ доби. У спільних вузлах визначено найбільші розбіжності $D_1$ між першими двома розв'язками та $D_2$ між другими двома (таблиця~\ref{tab:observed-order}).
+
+\begin{table}[htbp]
+\caption{Контроль збіжності RK4 за зменшення кроку вдвічі}
+\label{tab:observed-order}
+\centering\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Гормон & $D_1$ & $D_2$ & $D_1/D_2$\\\midrule
+ТТГ & $7{,}347118\cdot10^{-8}$ & $4{,}276107\cdot10^{-9}$ & $17{,}1818$\\
+Т4 & $1{,}203345\cdot10^{-6}$ & $7{,}264246\cdot10^{-8}$ & $16{,}5653$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Одиниці $D_1$ і $D_2$ для ТТГ --- $\mIU/\litre$, для Т4 --- $\pmol/\litre$.
+
+Для методу четвертого порядку при зменшенні кроку вдвічі очікуване відношення розбіжностей дорівнює $2^4=16$ \cite{fnc}. За оцінкою $p_{\mathrm{obs}}=\log_2(D_1/D_2)$ отримано $\log_2 17{,}18\approx4{,}10$ для ТТГ та $\log_2 16{,}57\approx4{,}05$ для Т4.
+
+\experimentresult
+Базові розв'язки RK4 та RK45 узгоджуються в межах наведених розбіжностей. При зменшенні кроку RK4 різниці між послідовними розв'язками знижуються приблизно в $17{,}18$ раза для ТТГ та $16{,}57$ раза для Т4.
+\FloatBarrier
+
+\section{Порівняння трьох режимів за спільної рівноваги}
+Для сценаріїв таблиці~\ref{tab:scenarios} розв'язуємо систему методом RK4 із кроком $h=0{,}1$ доби та спільним початковим станом $(2{,}2;12)$. При $k=0{,}1$, $0{,}3$, $0{,}5$ одночасно задаємо $a=7{,}2$, $21{,}6$, $36$. Параметри $b$, $m$, $\varepsilon$ залишаються базовими; рівновага в усіх випадках дорівнює $(2;12)$.
+
+\experimentresult
+На рисунку~\ref{fig:k-regimes} зі збільшенням $k$ максимум Т4 знижується. Числові значення наведено в таблиці~\ref{tab:k-extrema}. Початкові похідні ТТГ становлять $-0{,}02$, $-0{,}06$ та $-0{,}10\ \mIU/(\litre\cdot\dayunit)$ відповідно. При $k=0{,}1$ рівновага є фокусом, за $k=0{,}3$ власне значення повторне, за $k=0{,}5$ --- два різні від'ємні власні значення (таблиця~\ref{tab:scenarios}).
+
+\begin{table}[htbp]
+\caption{Максимум Т4 на сітці з кроком $0{,}1$ доби для трьох режимів}
+\label{tab:k-extrema}
+\centering\small
+\begin{tabular}{@{}rrr@{}}
+\toprule
+$k$, $\dayunit^{-1}$ & Максимум Т4, $\pmol/\litre$ & Час максимуму, діб\\\midrule
+$0{,}1$ & $12{,}419783$ & $9{,}1$\\
+$0{,}3$ & $12{,}220770$ & $5{,}0$\\
+$0{,}5$ & $12{,}154259$ & $3{,}7$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.97\textwidth]{report_k_regimes.png}
+\caption{Порівняння трьох режимів при спільній рівновазі: разом із $k$ змінюється $a=kx^*(y^*+\varepsilon)$}
+\label{fig:k-regimes}
+\end{figure}
+
+\FloatBarrier
+
+
+\section{Вплив інтенсивності зворотного зв'язку}
+Порівняно $\varepsilon=12$, $24$, $48\ \pmol/\litre$ за сталих $a=7{,}2$, $b=0{,}6$, $k=m=0{,}1$. Для кожного набору знайдено власну рівновагу. За формулою~\eqref{eq:feedback-strength} зі збільшенням $\varepsilon$ міра $G$ зменшується, оскільки $y^*+\varepsilon=(\varepsilon+\sqrt{\varepsilon^2+4ab/(km)})/2$ зростає. Тому в цьому досліді разом із силою зв'язку змінюється положення рівноваги. На рисунку~\ref{fig:eps-effect} криві починаються зі спільного стану $(2{,}2;12)$ і наближаються до рівноваг, позначених пунктиром.
+
+Для порівняння часу повернення використано однакове відносне збурення від кожної рівноваги.
+\begin{equation}\label{eq:relative-perturbation}
+x(0)=1{,}1x^*,\qquad y(0)=y^*.
+\end{equation}
+Траєкторії обчислено методом RK4 із кроком $0{,}1$ доби. За формулою~\eqref{eq:feedback-strength} отримано $G$, а з відхилень~\eqref{eq:relative-distance} визначено $\tau_{1\%}$ (таблиця~\ref{tab:eps-equilibria}).
+
+\begin{table}[htbp]
+\caption{Рівновага, сила зв'язку та повернення при зміні $\varepsilon$}
+\label{tab:eps-equilibria}
+\centering\small
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+$\varepsilon$, $\pmol/\litre$ & $x^*$, $\mIU/\litre$ & $y^*$, $\pmol/\litre$ & $G$, $\dayunit^{-2}$ & $\omega$, рад/добу & $\tau_{1\%}$, діб\\\midrule
+$12$ & $2{,}6056$ & $15{,}6333$ & $0{,}005657$ & $0{,}075216$ & $25{,}5$\\
+$24$ & $2{,}0000$ & $12{,}0000$ & $0{,}003333$ & $0{,}057735$ & $28{,}6$\\
+$48$ & $1{,}2915$ & $7{,}7490$ & $0{,}001390$ & $0{,}037282$ & $32{,}3$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\experimentresult
+Зі зростанням $\varepsilon$ обидві рівноважні концентрації, $G$ та $\omega$ зменшуються, а $\tau_{1\%}$ зростає від $25{,}5$ до $32{,}3$ доби. Усі три рівноваги є стійкими фокусами, оскільки $k=m$ і $G>0$. Коефіцієнт затухання огинаючої $\gamma=0{,}1\ \dayunit^{-1}$ однаковий.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.97\textwidth]{report_eps_effect.png}
+\caption{Часова динаміка за різних $\varepsilon$ зі спільного стану $(2{,}2;12)$. Пунктиром позначено рівноваги відповідних кривих}
+\label{fig:eps-effect}
+\end{figure}
+\FloatBarrier
+
+\section{Незалежна зміна параметрів надходження гормонів}
+Щоб відокремити вплив кожного параметра, змінюємо лише один із них, залишаючи решту на базовому рівні. Для $a$, $b$, $k$, $m$ використовуємо однакові відносні зміни:
+\begin{equation}
+p\in\{0{,}8p_0;\ p_0;\ 1{,}2p_0\},\qquad p\in\{a,b,k,m\}.
+\end{equation}
+Для всіх випадків $\varepsilon=24$, початковий стан $(2{,}2;12)$, проміжок $[0;120]$ діб і крок RK4 $h=0{,}1$ доби. Рівновагу обчислюємо окремо для кожного набору.
+
+Спочатку порівнюємо $a=5{,}76$, $7{,}2$, $8{,}64$ та $b=0{,}48$, $0{,}6$, $0{,}72$ (таблиця~\ref{tab:production-equilibria}).
+
+\begin{table}[htbp]
+\caption{Стаціонарні концентрації при незалежній зміні $a$ та $b$}
+\label{tab:production-equilibria}
+\centering\small
+\begin{tabularx}{\textwidth}{@{}C{2.0cm}C{2.8cm}X X X@{}}
+\toprule
+Параметр & Зміна & Значення & $x^*$, $\mIU/\litre$ & $y^*$, $\pmol/\litre$\\\midrule
+$a$ & $-20\%$ & $5{,}76$ & $1{,}6878$ & $10{,}1269$\\
+$a$ & $0\%$ & $7{,}20$ & $2{,}0000$ & $12{,}0000$\\
+$a$ & $+20\%$ & $8{,}64$ & $2{,}2895$ & $13{,}7371$\\
+\midrule
+$b$ & $-20\%$ & $0{,}48$ & $2{,}1098$ & $10{,}1269$\\
+$b$ & $0\%$ & $0{,}60$ & $2{,}0000$ & $12{,}0000$\\
+$b$ & $+20\%$ & $0{,}72$ & $1{,}9079$ & $13{,}7371$\\
+\bottomrule
+\end{tabularx}
+\end{table}
+Значення $a$ наведено в $\mIU\cdot\pmol/(\litre^2\cdot\dayunit)$, $b$ --- у $\pmol/(\mIU\cdot\dayunit)$.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.99\textwidth]{report_production_effect.png}
+\caption{Незалежні зміни $a$ (ліворуч) та $b$ (праворуч): угорі --- ТТГ, унизу --- вільний Т4; пунктиром показано відповідні рівноваги}
+\label{fig:production-effect}
+\end{figure}
+
+\experimentresult
+Зі збільшенням $a$ зростають обидві стаціонарні концентрації. Зі збільшенням $b$ рівноважний Т4 підвищується, а ТТГ знижується через від'ємний зворотний зв'язок. Траєкторії наближаються до відповідних рівноваг (рисунок~\ref{fig:production-effect}). Оскільки $k=m=0{,}1$, дискримінант $D_\lambda=-4ab/(y^*+\varepsilon)^2<0$ в усіх випадках. Рівновага є стійким фокусом із $\gamma=0{,}1\ \dayunit^{-1}$.
+\FloatBarrier
+
+\section{Незалежна зміна коефіцієнтів видалення гормонів}
+Окремо змінюємо $k$ та $m$ на $\pm20\%$, тобто беремо $0{,}08$, $0{,}1$, $0{,}12\ \dayunit^{-1}$. Параметри $a=7{,}2$, $b=0{,}6$, $\varepsilon=24$ фіксуємо. На відміну від порівняння трьох режимів, при зміні $k$ параметр $a$ тут не перераховується.
+
+\begin{table}[htbp]
+\caption{Стаціонарні концентрації при незалежній зміні $k$ та $m$}
+\label{tab:clearance-equilibria}
+\centering\small
+\begin{tabularx}{\textwidth}{@{}C{2.0cm}C{2.8cm}X X X@{}}
+\toprule
+Параметр & Зміна & Значення, $\dayunit^{-1}$ & $x^*$, $\mIU/\litre$ & $y^*$, $\pmol/\litre$\\\midrule
+$k$ & $-20\%$ & $0{,}08$ & $2{,}3589$ & $14{,}1534$\\
+$k$ & $0\%$ & $0{,}10$ & $2{,}0000$ & $12{,}0000$\\
+$k$ & $+20\%$ & $0{,}12$ & $1{,}7417$ & $10{,}4499$\\
+\midrule
+$m$ & $-20\%$ & $0{,}08$ & $1{,}8871$ & $14{,}1534$\\
+$m$ & $0\%$ & $0{,}10$ & $2{,}0000$ & $12{,}0000$\\
+$m$ & $+20\%$ & $0{,}12$ & $2{,}0900$ & $10{,}4499$\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.99\textwidth]{report_clearance_effect.png}
+\caption{Незалежні зміни $k$ (ліворуч) та $m$ (праворуч): угорі --- ТТГ, унизу --- вільний Т4; пунктиром показано відповідні рівноваги}
+\label{fig:clearance-effect}
+\end{figure}
+
+\experimentresult
+Зі збільшенням $k$ знижуються обидві стаціонарні концентрації. Зі збільшенням $m$ стаціонарний Т4 зменшується, пригнічення надходження ТТГ слабшає, а стаціонарний ТТГ зростає (таблиця~\ref{tab:clearance-equilibria}, рисунок~\ref{fig:clearance-effect}). При незалежній зміні $k$ або $m$ на $0{,}08$, $0{,}10$ та $0{,}12\ \dayunit^{-1}$ отримано відповідно $D_\lambda\approx-0{,}011471$, $-0{,}013333$ та $-0{,}014160\ \dayunit^{-2}$. Усі значення від’ємні, тому шість випадків відповідають стійким фокусам. При зміні одного коефіцієнта видалення від $0{,}08$ до $0{,}12\ \dayunit^{-1}$ коефіцієнт $\gamma$ зростає від $0{,}09$ до $0{,}11\ \dayunit^{-1}$, а характерний час $1/\gamma$ зменшується від $11{,}11$ до $9{,}09$ доби. Це показники лінеаризації поблизу відповідної рівноваги; вони не дорівнюють часу входження нелінійної траєкторії в заданий коридор.
+
+Для наборів параметрів на рисунках~\ref{fig:k-regimes}, \ref{fig:eps-effect}, \ref{fig:production-effect} і \ref{fig:clearance-effect} додатково зіставлено RK4 із кроками $0{,}1$ та $0{,}05$ доби на спільних вузлах за початкового стану $(2{,}2;12)$. Найбільші розбіжності серед цих наборів не перевищили $2{,}91\cdot10^{-9}\ \mIU/\litre$ для ТТГ та $4{,}90\cdot10^{-9}\ \pmol/\litre$ для Т4. Вони значно менші за зміни концентрацій на графіках.
+\FloatBarrier
+
+
+\section{Чутливість стаціонарних концентрацій і часу повернення}
+Кожен із параметрів $a$, $b$, $k$, $m$, $\varepsilon$ окремо змінено на $-20\%$ і $+20\%$. Решта параметрів набувають базових значень. Для $q=x^*$ та $q=y^*$ скінченну чутливість обчислено за формулою
+\begin{equation}\label{eq:finite-sensitivity}
+S_{q,p}=\frac{(q(p)-q(p_0))/q(p_0)}{(p-p_0)/p_0}.
+\end{equation}
+У таблиці~\ref{tab:equilibrium-sensitivity} $x^*$ наведено в $\mIU/\litre$, $y^*$ --- у $\pmol/\litre$, а значення параметрів --- в одиницях таблиці~\ref{tab:parameters}. Величини $\delta_x$ та $\delta_y$ --- відсоткові зміни відносно базової рівноваги $(2;12)$, $S_x=S_{x^*,p}$ та $S_y=S_{y^*,p}$ --- безрозмірні оцінки. Знак $S$ визначає напрям впливу, модуль --- силу реакції на задану відносну зміну.
+
+\begin{table}[htbp]
+\caption{Скінченна чутливість стаціонарних концентрацій до зміни одного параметра}
+\label{tab:equilibrium-sensitivity}
+\centering\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+Парам. & Зміна, \% & Значення & $x^*$ & $y^*$ & $\delta_x$, \% & $\delta_y$, \% & $S_x$ & $S_y$\\\midrule
+$a$ & $-20$ & $5{,}76$ & $1{,}6878$ & $10{,}1269$ & $-15{,}61$ & $-15{,}61$ & $0{,}7805$ & $0{,}7805$\\
+$a$ & $+20$ & $8{,}64$ & $2{,}2895$ & $13{,}7371$ & $+14{,}48$ & $+14{,}48$ & $0{,}7238$ & $0{,}7238$\\
+$b$ & $-20$ & $0{,}48$ & $2{,}1098$ & $10{,}1269$ & $+5{,}49$ & $-15{,}61$ & $-0{,}2744$ & $0{,}7805$\\
+$b$ & $+20$ & $0{,}72$ & $1{,}9079$ & $13{,}7371$ & $-4{,}60$ & $+14{,}48$ & $-0{,}2302$ & $0{,}7238$\\
+$k$ & $-20$ & $0{,}08$ & $2{,}3589$ & $14{,}1534$ & $+17{,}94$ & $+17{,}94$ & $-0{,}8972$ & $-0{,}8972$\\
+$k$ & $+20$ & $0{,}12$ & $1{,}7417$ & $10{,}4499$ & $-12{,}92$ & $-12{,}92$ & $-0{,}6459$ & $-0{,}6459$\\
+$m$ & $-20$ & $0{,}08$ & $1{,}8871$ & $14{,}1534$ & $-5{,}64$ & $+17{,}94$ & $0{,}2822$ & $-0{,}8972$\\
+$m$ & $+20$ & $0{,}12$ & $2{,}0900$ & $10{,}4499$ & $+4{,}50$ & $-12{,}92$ & $0{,}2250$ & $-0{,}6459$\\
+$\varepsilon$ & $-20$ & $19{,}20$ & $2{,}2158$ & $13{,}2945$ & $+10{,}79$ & $+10{,}79$ & $-0{,}5394$ & $-0{,}5394$\\
+$\varepsilon$ & $+20$ & $28{,}80$ & $1{,}8143$ & $10{,}8856$ & $-9{,}29$ & $-9{,}29$ & $-0{,}4643$ & $-0{,}4643$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Для тих самих десяти наборів обчислено $\tau_{1\%}$ за початкової умови~\eqref{eq:relative-perturbation}. Різниця $\Delta\tau$ дорівнює часу відповідного досліду мінус базові $28{,}6$ доби.
+
+\begin{table}[htbp]
+\caption{Час повернення за незалежної зміни параметрів на $\pm20\%$}
+\label{tab:settling-sensitivity}
+\centering\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{Зменшення на $20\%$} & \multicolumn{2}{c}{Збільшення на $20\%$}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Параметр & $\tau_{1\%}$, діб & $\Delta\tau$, діб & $\tau_{1\%}$, діб & $\Delta\tau$, діб\\\midrule
+$a$ & $29{,}2$ & $+0{,}6$ & $28{,}1$ & $-0{,}5$\\
+$b$ & $29{,}2$ & $+0{,}6$ & $28{,}1$ & $-0{,}5$\\
+$k$ & $32{,}5$ & $+3{,}9$ & $25{,}7$ & $-2{,}9$\\
+$m$ & $30{,}1$ & $+1{,}5$ & $27{,}4$ & $-1{,}2$\\
+$\varepsilon$ & $27{,}5$ & $-1{,}1$ & $29{,}6$ & $+1{,}0$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+
+\experimentresult
+При зменшенні параметра на $20\%$ найбільше $|S_x|$ отримано для $k$, а найбільше $|S_y|$ --- для $k$ та $m$ ($0{,}8972$). При збільшенні на $20\%$ найбільше $|S_x|$ отримано для $a$, а найбільше $|S_y|$ --- для $a$ та $b$ ($0{,}7238$). Зміна $b$ від $0{,}6$ до $0{,}72$ підвищує стаціонарний Т4 на $14{,}48\%$ і знижує ТТГ на $4{,}60\%$.
+
+Найбільші зміни часу повернення дає $k$. При зменшенні $k$ час зростає на $3{,}9$ доби, а при збільшенні скорочується на $2{,}9$ доби. Далі за модулем впливу йдуть $m$, $\varepsilon$ та параметри $a$ і $b$ з однаковими змінами часу. Цей порядок отримано для збурення ТТГ на $10\%$ і критерію $1\%$.
+\FloatBarrier
+
+\section{Застосування моделі до лабораторних аналізів}
+Параметри моделі залишено демонстраційними, без підбору за клінічними даними. Розв'язок запускали від виміряної пари ТТГ і вільного Т4 та порівнювали з наступним аналізом. Вільний Т4 перераховано з нг/дл у пмоль/л множенням на $12{,}87$. Похибку оцінено через MAE (середню абсолютну похибку) і WAPE (суму абсолютних похибок, поділену на суму модулів фактичних значень). На тих самих аналізах обчислено два прості прогнози: повторення попереднього аналізу та сталу рівновагу $(2;12)$.
+
+Перший набір --- аналізи 64 дітей із краніофарингіомою з доповнень до роботи Xiong та співавторів~\cite{xiong}. Початкова точка --- T1 через годину після початку операції; наступні аналізи взято в T2 наприкінці операції (у середньому через $0{,}26$ доби від T1) і T3 через 72 години після неї ($3{,}26$ доби від T1). Пухлина може впливати на функцію гіпофіза, а операція та анестезія змінюють рівні гормонів~\cite{xiong}. Ці впливи не входять до моделі зі сталими параметрами. За короткий час до T2 її прогноз майже збігається з T1: середня абсолютна зміна прогнозу від початкового аналізу становить $0{,}033\ \mIU/\litre$ для ТТГ і $0{,}365\ \pmol/\litre$ для вільного Т4. Відповідні похибки наведено в таблиці~\ref{tab:xiong-validation}.
+
+\begin{table}[htbp]
+\caption{Похибки моделі та простих прогнозів для аналізів Xiong}
+\label{tab:xiong-validation}
+\centering\small
+\begin{tabular}{@{}llL{3.0cm}rr@{}}
+\toprule
+Точка & Гормон & Прогноз & MAE & WAPE, \%\\\midrule
+T2 & ТТГ, $\mIU/\litre$ & Модель & $0{,}656$ & $147{,}3$\\
+T2 & ТТГ, $\mIU/\litre$ & Попередній & $0{,}653$ & $146{,}8$\\
+T2 & ТТГ, $\mIU/\litre$ & Рівновага & $1{,}613$ & $362{,}5$\\
+\addlinespace
+T2 & Вільний Т4, $\pmol/\litre$ & Модель & $2{,}883$ & $18{,}3$\\
+T2 & Вільний Т4, $\pmol/\litre$ & Попередній & $3{,}099$ & $19{,}6$\\
+T2 & Вільний Т4, $\pmol/\litre$ & Рівновага & $5{,}276$ & $33{,}5$\\
+\addlinespace
+T3 & ТТГ, $\mIU/\litre$ & Модель & $1{,}018$ & $828{,}3$\\
+T3 & ТТГ, $\mIU/\litre$ & Попередній & $0{,}790$ & $642{,}7$\\
+T3 & ТТГ, $\mIU/\litre$ & Рівновага & $1{,}877$ & $1527{,}7$\\
+\addlinespace
+T3 & Вільний Т4, $\pmol/\litre$ & Модель & $3{,}899$ & $31{,}3$\\
+T3 & Вільний Т4, $\pmol/\litre$ & Попередній & $6{,}322$ & $50{,}7$\\
+T3 & Вільний Т4, $\pmol/\litre$ & Рівновага & $3{,}077$ & $24{,}7$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+На рисунку~\ref{fig:xiong-observed-predicted} показано фактичні значення та прогнози моделі в T3; точки над пунктиром відповідають завищеному прогнозу. Прогноз ТТГ перевищує виміряне значення у 63 із 64 дітей. Для вільного Т4 завищення також переважає (47 із 64), проте відхилення мають обидва напрями. Систематичне завищення ТТГ узгоджується з післяопераційним зниженням його рівня, зафіксованим у дослідженні Xiong~\cite{xiong}: модель зі сталими параметрами цього зниження не описує.
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.94\textwidth]{clinical_validation/xiong/plots/t3_observed_vs_predicted.png}
+\caption{Фактичні значення і прогнози ТТГ та вільного Т4 у точці T3 набору Xiong}
+\label{fig:xiong-observed-predicted}
+\end{figure}
+\FloatBarrier
+
+Другий набір --- 17 парних аналізів п'яти людей із MIMIC-IV Demo~\cite{mimicdemo}. Вони дають 12 порівнянь з інтервалами від 36 до 1202 діб (таблиця~\ref{tab:mimic-validation}). За цих інтервалів прогноз ТТГ вже близький до рівноважних $2\ \mIU/\litre$. Прогноз вільного Т4 близький до $12\ \pmol/\litre$ для 11 із 12 порівнянь; виняток --- інтервал 36 діб, для якого модель дає $23{,}309\ \pmol/\litre$. Отже, довгі інтервали переважно показують, наскільки аналізи конкретних людей відрізняються від демонстраційної рівноваги.
+
+\begin{table}[htbp]
+\caption{Похибки моделі та простих прогнозів для MIMIC-IV Demo}
+\label{tab:mimic-validation}
+\centering\small
+\begin{tabular}{@{}lL{3.0cm}rr@{}}
+\toprule
+Гормон & Прогноз & MAE & WAPE, \%\\\midrule
+ТТГ, $\mIU/\litre$ & Модель & $7{,}972$ & $88{,}3$\\
+ТТГ, $\mIU/\litre$ & Попередній & $8{,}330$ & $92{,}3$\\
+ТТГ, $\mIU/\litre$ & Рівновага & $7{,}958$ & $88{,}2$\\
+\addlinespace
+Вільний Т4, $\pmol/\litre$ & Модель & $4{,}681$ & $32{,}3$\\
+Вільний Т4, $\pmol/\litre$ & Попередній & $3{,}067$ & $21{,}2$\\
+Вільний Т4, $\pmol/\litre$ & Рівновага & $4{,}044$ & $27{,}9$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Рисунок~\ref{fig:mimic-observed-predicted} показує всі пари фактичних значень і прогнозів моделі. Для ТТГ точки прогнозу зосереджені поблизу $2\ \mIU/\litre$, хоча фактичні значення різні.
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.94\textwidth]{clinical_validation/mimic_demo/plots/observed_vs_predicted.png}
+\caption{Фактичні значення і прогнози ТТГ та вільного Т4 в MIMIC-IV Demo}
+\label{fig:mimic-observed-predicted}
+\end{figure}
+\FloatBarrier
+
+\section{Висновки щодо лабораторних даних}
+Модель мала трохи меншу MAE за обидва прості прогнози лише для вільного Т4 у T2 Xiong: $2{,}883$ проти $3{,}099\ \pmol/\litre$ для повторення T1 (різниця $0{,}22\ \pmol/\litre$; таблиця~\ref{tab:xiong-validation}). Значущість цієї різниці не перевіряли. У MIMIC-IV Demo прогноз моделі наближався до рівноваги $(2;12)$ і за жодним гормоном не був точнішим за обидва прості прогнози одночасно.
+
+Пробний підбір однієї спільної для кожного набору рівноваги $(x^*,y^*)$ (за $k=m=0{,}1\ \dayunit^{-1}$ і $\varepsilon=24\ \pmol/\litre$; результат методу Пауелла був близьким до мінімуму на згущеній сітці; перевірка на інших людях) не дав надійного прогнозу: у MIMIC-IV Demo похибка зросла, а в Xiong рівноважний Т4 досяг нижньої межі пошуку $2\ \pmol/\litre$. Для індивідуального підбору потрібно більше повторних аналізів однієї людини; на результати Xiong також могли впливати пухлина, операція й анестезія.
+
+\enlargethispage{2\baselineskip}
+\section{Обмеження моделі}
+Модель не враховує ТРГ, Т3, ритми й затримки; стійкість доведено локально. Чисельні експерименти охоплюють до 120 діб, лабораторні порівняння --- до 1202 діб. Повторних аналізів недостатньо для індивідуального підбору.
+
+\uchapter{ВИСНОВКИ}
+
+\begin{enumerate}
+\item Для чотирьох початкових станів траєкторії наближалися до $(2;12)$. Повернення в коридор $\pm1\%$ тривало $28{,}5$--$28{,}6$ доби за збурень ТТГ на $\pm10\%$ та $16{,}1$--$16{,}2$ доби за збурень Т4 на $\pm8{,}33\%$.
+\item Знайдено єдину додатну рівновагу й доведено її локальну асимптотичну стійкість. За спільної рівноваги та $a=72k$ порівняно стійкий фокус ($k=0{,}1$), повторне власне значення ($k=0{,}3$) та стійкий вузол ($k=0{,}5$).
+\item При збільшенні $\varepsilon$ від $12$ до $48\ \pmol/\litre$ міра зв'язку $G$ зменшилася від $0{,}005657$ до $0{,}001390\ \dayunit^{-2}$, а частота малих коливань знизилася. За однакового відносного збурення час повернення зріс від $25{,}5$ до $32{,}3$ доби.
+\item Збільшення коефіцієнта продукції Т4 $b$ на $20\%$ підвищило стаціонарний Т4 на $14{,}48\%$ і знизило стаціонарний ТТГ на $4{,}60\%$.
+\item Зростання $a$ підвищує обидві стаціонарні концентрації, зростання $k$ знижує їх. Зростання $m$ знижує стаціонарний Т4 і підвищує ТТГ.
+\item Чутливість оцінено за змінами п'яти параметрів на $\pm20\%$ та початкових умов. Модель не враховує ТРГ, Т3, ритмів і затримок.
+\item Рівновагу визначають усі п'ять параметрів, а коефіцієнт затухання у фокусному режимі дорівнює $(k+m)/2$. Найбільше на час повернення впливав $k$: $32{,}5$ доби при $-20\%$ і $25{,}7$ доби при $+20\%$ за базових $28{,}6$.
+\item За демонстраційних параметрів модель мала трохи меншу MAE за обидва прості прогнози лише для вільного Т4 у T2 Xiong (на $0{,}22\ \pmol/\litre$ проти повторення T1). На інших порівняннях переваги над обома простими прогнозами не було. Для індивідуального прогнозу потрібні повторні аналізи конкретної людини.
+\end{enumerate}
+
+\clearpage
+\addcontentsline{toc}{chapter}{СПИСОК ВИКОРИСТАНИХ ДЖЕРЕЛ}
+\begin{thebibliography}{9}
+\bibitem{niddk}
+National Institute of Diabetes and Digestive and Kidney Diseases. Thyroid Tests. URL: \url{https://www.niddk.nih.gov/health-information/diagnostic-tests/thyroid}.
+
+\bibitem{berberich}
+Berberich J., Dietrich J. W., Hoermann R., M\"uller M. A. Mathematical Modeling of the Pituitary--Thyroid Feedback Loop: Role of a TSH-T3-Shunt and Sensitivity Analysis. \textit{Frontiers in Endocrinology}. 2018. Vol.~9. Article~91. DOI: \href{https://doi.org/10.3389/fendo.2018.00091}{10.3389/fendo.2018.00091}.
+
+\bibitem{yang}
+Yang B., Tang X., Haller M. J., Schatz D. A., Rong L. A unified mathematical model of thyroid hormone regulation and implication for personalized treatment of thyroid disorders. \textit{Journal of Theoretical Biology}. 2021. Vol.~528. Article~110853. DOI: \href{https://doi.org/10.1016/j.jtbi.2021.110853}{10.1016/j.jtbi.2021.110853}.
+
+\bibitem{goede}
+Goede S. L., Leow M. K.-S., Smit J. W. A., Dietrich J. W. A novel minimal mathematical model of the hypothalamus--pituitary--thyroid axis validated for individualized clinical applications. \textit{Mathematical Biosciences}. 2014. Vol.~249. P.~1--7. DOI: \href{https://doi.org/10.1016/j.mbs.2014.01.001}{10.1016/j.mbs.2014.01.001}.
+
+\bibitem{scipy}
+SciPy. \textnormal{solve\_ivp}: документація чисельного розв'язування задач Коші. URL: \url{https://docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.solve_ivp.html}.
+
+\bibitem{fnc}
+Driscoll T. A., Braun R. J. Runge--Kutta methods. \textit{Fundamentals of Numerical Computation}. URL: \url{https://fncbook.com/rk/}.
+
+\bibitem{teschl}
+Teschl G. \textit{Ordinary Differential Equations and Dynamical Systems}. Graduate Studies in Mathematics. Vol.~140. Providence: American Mathematical Society, 2012. \S\,3.3, наслідок~3.27. Авторська електронна версія. URL: \url{https://www.mat.univie.ac.at/~gerald/ftp/book-ode/ode.pdf}.
+
+\bibitem{xiong}
+Xiong J., Wang M., Gao J., Zhou Y., Pang Y., Sun Y. Propofol suppresses hormones levels more obviously than sevoflurane in pediatric patients with craniopharyngioma: A prospective randomized controlled clinical trial. \textit{PLOS ONE}. 2023. Vol.~18(7). e0288863. DOI: \href{https://doi.org/10.1371/journal.pone.0288863}{10.1371/journal.pone.0288863}.
+
+\bibitem{mimicdemo}
+Johnson A., Bulgarelli L., Pollard T., Horng S., Celi L.~A., Mark R. MIMIC-IV Clinical Database Demo (version 2.2). \textit{PhysioNet}. 2023. DOI: \href{https://doi.org/10.13026/dp1f-ex47}{10.13026/dp1f-ex47}.
+
+\end{thebibliography}
+
+\clearpage
+\uchapter{ДОДАТОК А. ПРОГРАМНА РЕАЛІЗАЦІЯ}
+
+Програмний код чисельних експериментів, перевірки моделі на лабораторних аналізах і пробного підбору рівноваги розміщено у відкритому репозиторії:
+
+\begin{center}
+\url{https://github.com/nalyvaikoiryna/matmod-kr}
+\end{center}
+
+У репозиторії також наведено вхідні таблиці, результати обчислень та інструкцію із запуску у файлі README.md.
+\end{document}
