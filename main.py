@@ -2,12 +2,9 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from scipy.integrate import solve_ivp
-def rhs(t, state, a, b , k , m, eps):
-
-    x, y = state[0], state[1]
-    dxdt = a/(y+eps)-k*x
-    dydt = b*x - m*y
-    return [dxdt, dydt]
+def rhs(t, state, a, b, k, m, eps):
+    x, y = state
+    return [a / (y + eps) - k * x, b * x - m * y]
 def plot_tsh(t, x, x_eq):
     plt.figure(figsize=(8, 4))
 
@@ -139,22 +136,16 @@ def plot_phase_portrait(initial_states, x_eq, y_eq, path=None):
     plt.show()
 def rk4_step(t, state, h, a, b, k, m, eps):
     state = np.asarray(state, dtype=float)
+    params = (a, b, k, m, eps)
 
-    K1 = np.asarray(rhs(t, state, a, b, k, m, eps), dtype=float)
+    def slope(time, value):
+        return np.asarray(rhs(time, value, *params), dtype=float)
 
-    # Середина кроку: використовуємо K1
-    K2 = np.asarray(rhs(t + h/2, state + h/2 * K1, a, b, k, m, eps), dtype=float)
-
-    # Середина кроку: використовуємо K2
-    K3 = np.asarray(rhs(t + h/2, state + h/2 * K2, a, b, k, m, eps), dtype=float)
-
-    # Кінець кроку: використовуємо K3
-    K4 = np.asarray(rhs(t + h, state + h * K3, a, b, k, m, eps), dtype=float)
-
-    # Зважена сума чотирьох оцінок
-    next_state = state + (h/6) * (K1 + 2*K2 + 2*K3 + K4)
-
-    return next_state
+    K1 = slope(t, state)
+    K2 = slope(t + h/2, state + h/2 * K1)
+    K3 = slope(t + h/2, state + h/2 * K2)
+    K4 = slope(t + h, state + h * K3)
+    return state + (h/6) * (K1 + 2*K2 + 2*K3 + K4)
 def rk4_solve(t_span, initial_state, n_steps, a, b, k, m, eps):
     t_start, t_end = t_span
 
