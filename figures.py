@@ -1,4 +1,4 @@
-"""Окремо відтворити будь-який із дев'яти рисунків моделі в coursework.tex.
+"""Окремо відтворити рисунки моделі або порівняти пробний запуск із базою.
 
 Приклади: python3 figures.py --list; python3 figures.py k-regimes;
 python3 figures.py time-series --k 0.2 (пробний PNG у demo/).
@@ -7,7 +7,11 @@ python3 figures.py time-series --k 0.2 (пробний PNG у demo/).
 
 import argparse
 from itertools import cycle
+import os
 from pathlib import Path
+import tempfile
+
+os.environ.setdefault("MPLCONFIGDIR", str(Path(tempfile.gettempdir()) / "matmod_figures_mpl"))
 
 import matplotlib
 
@@ -45,6 +49,9 @@ TSH_LABEL = "ТТГ, мМО/л"
 FT4_LABEL = "Вільний Т4, пмоль/л"
 COLORS = ("#2166ac", "#d95f02", "#1b7837", "#762a83")
 DEMO_MODE = False
+BASELINE_PARAMETERS = BASE_PARAMETERS.copy()
+BASELINE_INITIAL = INITIAL_STATE
+BASELINE_EQUILIBRIUM = REFERENCE_EQUILIBRIUM
 
 
 def number(value):
@@ -237,6 +244,58 @@ def clearance(path):
     independent_effect(path, ("k", "m"))
 
 
+def compare(path):
+    """Дві криві на одних осях: початковий і змінений дослід."""
+    time, baseline = solve(BASELINE_PARAMETERS, BASELINE_INITIAL)
+    _, changed = solve(BASE_PARAMETERS, INITIAL_STATE)
+    fig, axes = plt.subplots(2, 1, figsize=(10, 7), sharex=True)
+    fig.suptitle("Початковий і пробний варіанти моделі")
+    for component, ax in enumerate(axes):
+        ax.plot(time, baseline[:, component], color="#2166ac", lw=2.2,
+                label="Початковий варіант")
+        ax.plot(time, changed[:, component], color="#d95f02", lw=2.2,
+                label="Пробний варіант")
+        original = BASELINE_EQUILIBRIUM[component]
+        new = REFERENCE_EQUILIBRIUM[component]
+        if np.isclose(original, new, rtol=1e-10, atol=1e-10):
+            ax.axhline(original, color="0.4", ls="--", lw=1.3,
+                       label=f"Спільна рівновага: {number(original)}")
+        else:
+            ax.axhline(original, color="#2166ac", ls="--", lw=1.3,
+                       label=f"Початкова рівновага: {number(original)}")
+            ax.axhline(new, color="#d95f02", ls="--", lw=1.3,
+                       label=f"Пробна рівновага: {number(new)}")
+        prepare_axis(ax, component, ("(а) ТТГ", "(б) Вільний Т4")[component])
+        ax.legend(fontsize=8, loc="best")
+    finish(fig, path)
+
+    changed_names = [
+        f"{name}: {number(BASELINE_PARAMETERS[name])} → {number(BASE_PARAMETERS[name])}"
+        for name in ("a", "b", "k", "m", "eps")
+        if not np.isclose(BASELINE_PARAMETERS[name], BASE_PARAMETERS[name])
+    ]
+    if not np.allclose(BASELINE_INITIAL, INITIAL_STATE):
+        changed_names.append(
+            f"початковий стан: ({number(BASELINE_INITIAL[0])}; {number(BASELINE_INITIAL[1])})"
+            f" → ({number(INITIAL_STATE[0])}; {number(INITIAL_STATE[1])})"
+        )
+    print("Змінено:", "; ".join(changed_names) if changed_names else "значення збігаються з базовими")
+    print("Рівновага:",
+          f"({number(BASELINE_EQUILIBRIUM[0])}; {number(BASELINE_EQUILIBRIUM[1])})"
+          f" → ({number(REFERENCE_EQUILIBRIUM[0])}; {number(REFERENCE_EQUILIBRIUM[1])})")
+    for component, title, unit in ((0, "ТТГ", "мМО/л"), (1, "Т4", "пмоль/л")):
+        extremum = np.argmin if component == 0 else np.argmax
+        before_point = extremum(baseline[:, component])
+        after_point = extremum(changed[:, component])
+        label = "мінімум" if component == 0 else "максимум"
+        print(f"{title}: {label} {number(baseline[before_point, component])}"
+              f" на {number(time[before_point])} добу →"
+              f" {number(changed[after_point, component])}"
+              f" на {number(time[after_point])} добу {unit}; "
+              f"на {number(time[-1])} добу {number(baseline[-1, component])}"
+              f" → {number(changed[-1, component])} {unit}")
+
+
 TARGETS = {
     "time-series": ("report_time_series.png", "ТТГ і Т4 після збурення ТТГ", time_series),
     "deviation": ("report_deviation_zoom.png", "збільшені відхилення від рівноваги", deviation),
@@ -247,6 +306,7 @@ TARGETS = {
     "eps": ("report_eps_effect.png", "зміна ε за решти сталих параметрів", eps_effect),
     "production": ("report_production_effect.png", "окрема зміна a та b", production),
     "clearance": ("report_clearance_effect.png", "окрема зміна k та m", clearance),
+    "compare": ("demo_comparison.png", "порівняння початкового і пробного варіантів", compare),
 }
 
 
@@ -339,6 +399,16 @@ def main():
         for name, (filename, description, _) in TARGETS.items():
             print(f"{name:13} -> {filename:31} {description}")
         return
+    if args.name == "k-regimes" and args.k is not None:
+        parser.error("для k-regimes задавай сценарії через --k-values 0.1,0.2,0.3")
+    if args.name == "eps" and args.eps is not None:
+        parser.error("для eps задавай сценарії через --eps-values 12,24,36")
+    if args.name == "compare":
+        if any(value is not None for value in (args.k_values, args.eps_values, args.change)):
+            parser.error("compare зіставляє базовий дослід: --k-values, --eps-values і --change тут не діють")
+        if all(getattr(args, name) is None for name in
+               ("a", "b", "k", "m", "eps", "x0", "y0")):
+            parser.error("для compare зміни хоча б один параметр, наприклад --k 0.2")
     demo = apply_demo_options(args, parser)
     if args.report and (demo or args.output_dir is not None):
         parser.error("--report використовуй без пробних параметрів і без --output-dir")
@@ -349,7 +419,8 @@ def main():
         values = ", ".join(f"{name}={BASE_PARAMETERS[name]:.6g}" for name in ("a", "b", "k", "m", "eps"))
         print(f"Пробний запуск; {values}")
         print(f"Рівновага: ({REFERENCE_EQUILIBRIUM[0]:.6g}; {REFERENCE_EQUILIBRIUM[1]:.6g})")
-    names = TARGETS if args.name == "all" else [args.name]
+    # `all` відтворює дев'ять рисунків курсової; порівняння запускають окремо.
+    names = [name for name in TARGETS if name != "compare"] if args.name == "all" else [args.name]
     for name in names:
         filename, _, draw = TARGETS[name]
         path = output_dir / filename

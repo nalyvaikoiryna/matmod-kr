@@ -12,7 +12,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 python3 -m pip install -r requirements.txt
 python3 figures.py --list
-python3 figures.py time-series
+python3 figures.py compare --k 0.2
 python3 main.py --list
 python3 main.py sensitivity
 python3 clinical_validation/xiong/validate.py t3

@@ -312,6 +312,10 @@ def apply_demo_options(args, parser):
     global K_REGIMES, EPS_VALUES, RELATIVE_CHANGE, TIME_END, TIME_STEP
 
     previous_equilibrium = REFERENCE_EQUILIBRIUM
+    previous_params = BASE_PARAMETERS.copy()
+    previous_initial = INITIAL_STATE
+    previous_k_values, previous_eps_values = K_REGIMES, EPS_VALUES
+    previous_change, previous_days, previous_step = RELATIVE_CHANGE, TIME_END, TIME_STEP
     if args.keep_equilibrium and (args.a is not None or args.b is not None):
         parser.error("--keep-equilibrium сам обчислює a і b; не задавай їх окремо")
     changed = False
@@ -360,11 +364,24 @@ def apply_demo_options(args, parser):
         TIME_STEP = args.step
         changed = True
     if changed:
-        values = ", ".join(f"{name}={value:.6g}" for name, value in BASE_PARAMETERS.items())
+        print("Пробний запуск: зміни діють лише до завершення цієї команди")
+        for name, value in BASE_PARAMETERS.items():
+            if not np.isclose(previous_params[name], value):
+                print(f"  {name}: {previous_params[name]:.6g} → {value:.6g}")
+        if previous_initial != INITIAL_STATE:
+            print(f"  Початковий стан: {previous_initial} → {INITIAL_STATE}")
+        if previous_k_values != K_REGIMES:
+            print(f"  Значення k: {previous_k_values} → {K_REGIMES}")
+        if previous_eps_values != EPS_VALUES:
+            print(f"  Значення eps: {previous_eps_values} → {EPS_VALUES}")
+        for label, old, new in (("Відносна зміна", previous_change, RELATIVE_CHANGE),
+                                ("Тривалість, доби", previous_days, TIME_END),
+                                ("Крок, доби", previous_step, TIME_STEP)):
+            if not np.isclose(old, new):
+                print(f"  {label}: {old:.6g} → {new:.6g}")
+        old_x, old_y = previous_equilibrium
         x_star, y_star = REFERENCE_EQUILIBRIUM
-        print(f"Демонстраційні параметри: {values}")
-        print(f"Рівновага: ({x_star:.6g}; {y_star:.6g}); "
-              f"початковий стан: ({INITIAL_STATE[0]:.6g}; {INITIAL_STATE[1]:.6g})")
+        print(f"  Рівновага: ({old_x:.6g}; {old_y:.6g}) → ({x_star:.6g}; {y_star:.6g})")
 
 
 if __name__ == "__main__":
@@ -389,6 +406,10 @@ if __name__ == "__main__":
         for name, (description, _) in REPORTS.items():
             print(f"{name:16} {description}")
     else:
+        if args.report == "k-regimes" and args.k is not None:
+            parser.error("для k-regimes задай перелік кривих через --k-values, наприклад 0.1,0.2,0.3")
+        if args.report == "epsilon" and args.eps is not None:
+            parser.error("для epsilon задай перелік кривих через --eps-values, наприклад 12,24,36")
         apply_demo_options(args, parser)
         for name in (REPORTS if args.report == "all" else (args.report,)):
             print(f"\n=== {name} ===")
