@@ -19,6 +19,6 @@ python3 clinical_validation/xiong/validate.py t3
 python3 clinical_validation/mimic_demo/validate.py observed
 ```
 
-Повна інструкція «що змінити → яку команду виконати → який файл оновиться»: [RUNBOOK.md](RUNBOOK.md). У `figures.py` кожен із дев’яти модельних рисунків запускається окремо; пробні рисунки зберігаються в `demo/`. У `main.py` зберігаються рівняння, базові параметри та окремі числові перевірки. Клінічні скрипти окремо створюють Excel і PNG для Xiong та MIMIC-IV Demo. `clinical_validation/calibrate.py xiong` або `mimic` запускає пробний підбір рівноваги для одного набору.
+Повна інструкція «що змінити → яку команду виконати → який файл оновиться»: [RUNBOOK.md](RUNBOOK.md). Для пробної зміни формул і кількості кроків RK4 є короткий [ноутбук для захисту](defense_demo.ipynb). У `figures.py` кожен із дев’яти модельних рисунків запускається окремо; пробні рисунки зберігаються в `demo/`. У `main.py` зберігаються рівняння, базові параметри та окремі числові перевірки. Клінічні скрипти окремо створюють Excel і PNG для Xiong та MIMIC-IV Demo. `clinical_validation/calibrate.py xiong` або `mimic` запускає пробний підбір рівноваги для одного набору.
 
 Опис клінічних даних і похибок: [clinical_validation/README.md](clinical_validation/README.md). Для складання PDF після оновлення рисунків і тексту потрібен XeLaTeX: `latexmk -xelatex coursework.tex`.
