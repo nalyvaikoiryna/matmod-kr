@@ -141,8 +141,11 @@ def settling_time(t, states, x_eq, y_eq, tolerance=0.01):
 
     return t[last_outside + 1]
 # Числові перевірки для таблиць курсової. Рисунки запускаються через figures.py.
-def trajectory(params, initial=INITIAL_STATE, end=TIME_END, step=TIME_STEP):
+def trajectory(params, initial=None, end=None, step=None):
     """Розв'язок RK4 на заданому проміжку."""
+    initial = INITIAL_STATE if initial is None else initial
+    end = TIME_END if end is None else end
+    step = TIME_STEP if step is None else step
     return rk4_solve((0, end), initial, round(end / step), **params)
 
 
@@ -155,7 +158,7 @@ def return_time(params):
 
 def show_baseline():
     params = BASE_PARAMETERS
-    print("Параметри:", params)
+    print("Параметри:", ", ".join(f"{name}={value:.6g}" for name, value in params.items()))
     print("Початковий стан:", INITIAL_STATE)
     print("Рівновага:", tuple(round(v, 6) for v in REFERENCE_EQUILIBRIUM))
     print("Початкові похідні:", tuple(round(v, 6) for v in rhs(0, INITIAL_STATE, **params)))
@@ -290,17 +293,103 @@ REPORTS = {
 }
 
 
+def number_list(value):
+    """Прочитати значення сценаріїв, наприклад 0.1,0.2,0.3."""
+    import argparse
+
+    try:
+        numbers = tuple(float(piece.strip()) for piece in value.split(","))
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("потрібні числа через кому") from exc
+    if not numbers or any(not np.isfinite(n) or n <= 0 for n in numbers):
+        raise argparse.ArgumentTypeError("потрібні додатні числа через кому")
+    return numbers
+
+
+def apply_demo_options(args, parser):
+    """Тимчасові параметри лише на час цього запуску; код і PDF не змінюються."""
+    global REFERENCE_EQUILIBRIUM, INITIAL_STATE, INITIAL_STATES
+    global K_REGIMES, EPS_VALUES, RELATIVE_CHANGE, TIME_END, TIME_STEP
+
+    previous_equilibrium = REFERENCE_EQUILIBRIUM
+    if args.keep_equilibrium and (args.a is not None or args.b is not None):
+        parser.error("--keep-equilibrium сам обчислює a і b; не задавай їх окремо")
+    changed = False
+    for name in ("a", "b", "k", "m", "eps"):
+        value = getattr(args, name)
+        if value is not None:
+            if not np.isfinite(value) or value <= 0:
+                parser.error(f"--{name} має бути додатним числом")
+            BASE_PARAMETERS[name] = value
+            changed = True
+    if args.keep_equilibrium:
+        x_star, y_star = previous_equilibrium
+        BASE_PARAMETERS["a"] = BASE_PARAMETERS["k"] * x_star * (y_star + BASE_PARAMETERS["eps"])
+        BASE_PARAMETERS["b"] = BASE_PARAMETERS["m"] * y_star / x_star
+        changed = True
+    REFERENCE_EQUILIBRIUM = tuple(map(float, equilibrium(**BASE_PARAMETERS)))
+
+    if args.x0 is not None or args.y0 is not None:
+        initial = (INITIAL_STATE[0] if args.x0 is None else args.x0,
+                   INITIAL_STATE[1] if args.y0 is None else args.y0)
+        if any(not np.isfinite(v) or v < 0 for v in initial):
+            parser.error("початкові концентрації мають бути невід'ємними")
+        INITIAL_STATE = initial
+        INITIAL_STATES = (initial, *INITIAL_STATES[1:])
+        changed = True
+    for name, value in (("k_values", args.k_values), ("eps_values", args.eps_values)):
+        if value is not None:
+            if name == "k_values":
+                K_REGIMES = value
+            else:
+                EPS_VALUES = value
+            changed = True
+    if args.change is not None:
+        if not np.isfinite(args.change) or not 0 < args.change < 1:
+            parser.error("--change має бути часткою від 0 до 1, наприклад 0.2")
+        RELATIVE_CHANGE = args.change
+        changed = True
+    if args.days is not None:
+        if not np.isfinite(args.days) or args.days < 1:
+            parser.error("--days має бути не менше 1 доби")
+        TIME_END = args.days
+        changed = True
+    if args.step is not None:
+        if not np.isfinite(args.step) or args.step <= 0:
+            parser.error("--step має бути додатним числом")
+        TIME_STEP = args.step
+        changed = True
+    if changed:
+        values = ", ".join(f"{name}={value:.6g}" for name, value in BASE_PARAMETERS.items())
+        x_star, y_star = REFERENCE_EQUILIBRIUM
+        print(f"Демонстраційні параметри: {values}")
+        print(f"Рівновага: ({x_star:.6g}; {y_star:.6g}); "
+              f"початковий стан: ({INITIAL_STATE[0]:.6g}; {INITIAL_STATE[1]:.6g})")
+
+
 if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser(description="Окремі числові перевірки для курсової")
     parser.add_argument("report", nargs="?", choices=[*REPORTS, "all"], default="all")
     parser.add_argument("--list", action="store_true", help="показати доступні перевірки")
+    for name in ("a", "b", "k", "m", "eps"):
+        parser.add_argument(f"--{name}", type=float, help=f"тимчасово змінити {name}")
+    parser.add_argument("--x0", type=float, help="початковий ТТГ")
+    parser.add_argument("--y0", type=float, help="початковий вільний Т4")
+    parser.add_argument("--k-values", type=number_list, help="значення k через кому")
+    parser.add_argument("--eps-values", type=number_list, help="значення eps через кому")
+    parser.add_argument("--change", type=float, help="відносна зміна, наприклад 0.2 = ±20%%")
+    parser.add_argument("--days", type=float, help="тривалість досліду в добах")
+    parser.add_argument("--step", type=float, help="крок RK4 у добах")
+    parser.add_argument("--keep-equilibrium", action="store_true",
+                        help="перерахувати a,b, щоб зберегти початкову рівновагу")
     args = parser.parse_args()
     if args.list:
         for name, (description, _) in REPORTS.items():
             print(f"{name:16} {description}")
     else:
+        apply_demo_options(args, parser)
         for name in (REPORTS if args.report == "all" else (args.report,)):
             print(f"\n=== {name} ===")
             REPORTS[name][1]()

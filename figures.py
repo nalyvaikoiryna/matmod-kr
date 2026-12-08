@@ -1,6 +1,7 @@
 """Окремо відтворити будь-який із дев'яти рисунків моделі в coursework.tex.
 
-Приклади: python3 figures.py --list; python3 figures.py k-regimes.
+Приклади: python3 figures.py --list; python3 figures.py k-regimes;
+python3 figures.py time-series --k 0.2 (пробний PNG у demo/).
 Базові параметри та початкові стани задаються в main.py.
 """
 
@@ -43,6 +44,7 @@ FT4_ZOOM = ((45.0, 110.0), (-0.003, 0.005))
 TSH_LABEL = "ТТГ, мМО/л"
 FT4_LABEL = "Вільний Т4, пмоль/л"
 COLORS = ("#2166ac", "#d95f02", "#1b7837", "#762a83")
+DEMO_MODE = False
 
 
 def number(value):
@@ -50,8 +52,10 @@ def number(value):
     return f"{value:g}".replace(".", ",")
 
 
-def solve(params, initial=INITIAL_STATE, method="RK4"):
+def solve(params, initial=None, method="RK4"):
     """Повертає час і дві концентрації на спільній сітці."""
+    if initial is None:
+        initial = INITIAL_STATE
     if method == "RK45":
         time = np.linspace(*T_SPAN, N_STEPS + 1)
         result = solve_ivp(
@@ -104,13 +108,23 @@ def deviation(path):
         axes, COLORS, ("(а) Відхилення ТТГ", "(б) Відхилення вільного Т4"),
         (TSH_ZOOM, FT4_ZOOM),
     )):
-        ax.plot(time, values[:, index] - REFERENCE_EQUILIBRIUM[index], color=color, lw=2)
+        deviations = values[:, index] - REFERENCE_EQUILIBRIUM[index]
+        ax.plot(time, deviations, color=color, lw=2)
         ax.axhline(0, color="0.4", ls="--")
         ax.set_title(title)
         ax.set_xlabel("Час, доби")
         ax.set_ylabel("x − x*, мМО/л" if index == 0 else "y − y*, пмоль/л")
-        ax.set_xlim(*limits[0])
-        ax.set_ylim(*limits[1])
+        if T_SPAN[1] > limits[0][0]:
+            ax.set_xlim(limits[0][0], min(limits[0][1], T_SPAN[1]))
+        else:
+            ax.set_xlim(*T_SPAN)
+        if DEMO_MODE:
+            visible = deviations[(time >= ax.get_xlim()[0]) & (time <= ax.get_xlim()[1])]
+            lower, upper = min(0, visible.min()), max(0, visible.max())
+            padding = max((upper - lower) * 0.1, 1e-6)
+            ax.set_ylim(lower - padding, upper + padding)
+        else:
+            ax.set_ylim(*limits[1])
         ax.grid(alpha=0.3)
     finish(fig, path)
 
@@ -236,22 +250,109 @@ TARGETS = {
 }
 
 
+def positive_list(value):
+    """Розібрати, наприклад, --k-values 0.1,0.2,0.3."""
+    try:
+        values = tuple(float(part.strip()) for part in value.split(","))
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("очікуються числа через кому") from exc
+    if not values or not all(np.isfinite(v) and v > 0 for v in values):
+        raise argparse.ArgumentTypeError("усі значення мають бути додатними числами")
+    return values
+
+
+def apply_demo_options(args, parser):
+    """Змінити параметри тільки в пам'яті цього запуску."""
+    global REFERENCE_EQUILIBRIUM, INITIAL_STATE, INITIAL_STATES
+    global K_REGIMES, EPS_VALUES, CHANGE_FACTORS, T_SPAN, N_STEPS, DEMO_MODE
+
+    names = ("a", "b", "k", "m", "eps")
+    demo = (any(getattr(args, name) is not None for name in names)
+            or any(getattr(args, name) is not None for name in
+                   ("x0", "y0", "k_values", "eps_values", "change", "days", "step"))
+            or args.keep_equilibrium)
+    if args.keep_equilibrium and (args.a is not None or args.b is not None):
+        parser.error("--keep-equilibrium сам обчислює a і b; не поєднуй його з --a/--b")
+    for name in names:
+        value = getattr(args, name)
+        if value is not None:
+            if not np.isfinite(value) or value <= 0:
+                parser.error(f"--{name} має бути додатним числом")
+            BASE_PARAMETERS[name] = value
+    if args.keep_equilibrium:
+        x_star, y_star = REFERENCE_EQUILIBRIUM
+        BASE_PARAMETERS["a"] = BASE_PARAMETERS["k"] * x_star * (y_star + BASE_PARAMETERS["eps"])
+        BASE_PARAMETERS["b"] = BASE_PARAMETERS["m"] * y_star / x_star
+    REFERENCE_EQUILIBRIUM = tuple(map(float, equilibrium(**BASE_PARAMETERS)))
+
+    if args.x0 is not None or args.y0 is not None:
+        x0 = INITIAL_STATE[0] if args.x0 is None else args.x0
+        y0 = INITIAL_STATE[1] if args.y0 is None else args.y0
+        if not np.isfinite(x0) or not np.isfinite(y0) or min(x0, y0) <= 0:
+            parser.error("--x0 і --y0 мають бути додатними числами")
+        INITIAL_STATE = (x0, y0)
+        INITIAL_STATES = (INITIAL_STATE, *INITIAL_STATES[1:])
+    if args.k_values is not None:
+        K_REGIMES = args.k_values
+    if args.eps_values is not None:
+        EPS_VALUES = args.eps_values
+    if args.change is not None:
+        if not np.isfinite(args.change) or not 0 <= args.change < 1:
+            parser.error("--change має бути часткою від 0 до 1; наприклад, 0.2 = 20%")
+        CHANGE_FACTORS = (1 - args.change, 1, 1 + args.change)
+    if args.days is not None or args.step is not None:
+        days = T_SPAN[1] if args.days is None else args.days
+        step = TIME_STEP if args.step is None else args.step
+        if not np.isfinite(days) or not np.isfinite(step) or days <= 0 or step <= 0:
+            parser.error("--days і --step мають бути додатними числами")
+        T_SPAN = (0.0, days)
+        N_STEPS = round(days / step)
+        if N_STEPS < 2:
+            parser.error("для цього проміжку вибери менший --step")
+    DEMO_MODE = demo
+    return demo
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("name", nargs="?", choices=[*TARGETS, "all"])
     parser.add_argument("--list", action="store_true", help="показати назви команд і файлів")
-    parser.add_argument("--output-dir", type=Path, default=Path(__file__).resolve().parent,
-                        help="куди зберігати PNG (типово поруч із figures.py)")
+    parser.add_argument("--output-dir", type=Path,
+                        help="куди зберігати PNG (типово: demo/)")
+    parser.add_argument("--report", action="store_true",
+                        help="оновити рисунок курсової у корені kr; тільки без пробних параметрів")
+    for name in ("a", "b", "k", "m", "eps"):
+        parser.add_argument(f"--{name}", type=float, help=f"пробне значення {name}")
+    parser.add_argument("--x0", type=float, help="початковий ТТГ, мМО/л")
+    parser.add_argument("--y0", type=float, help="початковий вільний Т4, пмоль/л")
+    parser.add_argument("--k-values", type=positive_list,
+                        help="значення для k-regimes через кому, наприклад 0.1,0.2,0.3")
+    parser.add_argument("--eps-values", type=positive_list,
+                        help="значення для eps через кому, наприклад 12,24,36")
+    parser.add_argument("--change", type=float, help="частка незалежної зміни, 0.2 = ±20%%")
+    parser.add_argument("--days", type=float, help="тривалість моделювання, доби")
+    parser.add_argument("--step", type=float, help="приблизний крок RK4, доби")
+    parser.add_argument("--keep-equilibrium", action="store_true",
+                        help="зберегти базову рівновагу, обчисливши a і b після зміни k/m/eps")
     args = parser.parse_args()
     if args.list or args.name is None:
         for name, (filename, description, _) in TARGETS.items():
             print(f"{name:13} -> {filename:31} {description}")
         return
-    args.output_dir.mkdir(parents=True, exist_ok=True)
+    demo = apply_demo_options(args, parser)
+    if args.report and (demo or args.output_dir is not None):
+        parser.error("--report використовуй без пробних параметрів і без --output-dir")
+    root = Path(__file__).resolve().parent
+    output_dir = args.output_dir or (root if args.report else root / "demo")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    if demo:
+        values = ", ".join(f"{name}={BASE_PARAMETERS[name]:.6g}" for name in ("a", "b", "k", "m", "eps"))
+        print(f"Пробний запуск; {values}")
+        print(f"Рівновага: ({REFERENCE_EQUILIBRIUM[0]:.6g}; {REFERENCE_EQUILIBRIUM[1]:.6g})")
     names = TARGETS if args.name == "all" else [args.name]
     for name in names:
         filename, _, draw = TARGETS[name]
-        path = args.output_dir / filename
+        path = output_dir / filename
         draw(path)
         print(f"Створено: {path}")
 
