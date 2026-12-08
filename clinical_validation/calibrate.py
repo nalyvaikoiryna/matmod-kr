@@ -1,9 +1,11 @@
 """Підбір рівноваги моделі й перевірка на інших людях для двох наборів."""
 
+import argparse
 from pathlib import Path
 from collections import defaultdict
 import csv
 import os
+import sys
 import tempfile
 
 os.environ.setdefault("MPLCONFIGDIR", str(Path(tempfile.gettempdir()) / "matmod_calibration_mpl"))
@@ -19,12 +21,21 @@ from sklearn.model_selection import GroupKFold, LeaveOneGroupOut
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from main import BASE_PARAMETERS, REFERENCE_EQUILIBRIUM, rhs as model_rhs
+
 ROOT = Path(__file__).resolve().parent
-EPS, K, M = 24.0, 0.1, 0.1
+EPS = BASE_PARAMETERS["eps"]
+K = BASE_PARAMETERS["k"]
+M = BASE_PARAMETERS["m"]
+BASE_EQUILIBRIUM = REFERENCE_EQUILIBRIUM
 
 
 def coefficients(equilibrium):
-    """Відновлюємо a і b з вибраної рівноваги при сталих k, m та ε."""
+    """Відновлюємо a і b при сталих k, m та ε.
+
+    Якщо змінити вигляд main.rhs, ці формули теж потрібно вивести заново.
+    """
     xstar, ystar = equilibrium
     return K * xstar * (ystar + EPS), M * ystar / xstar
 
@@ -75,11 +86,9 @@ def predict(df, equilibrium):
 
     # Усі незалежні пари розв'язуємо одним викликом solve_ivp: два стани на рядок.
     def rhs(_t, flat):
-        state = flat.reshape(-1, 2)
-        derivative = np.empty_like(state)
-        derivative[:, 0] = a / (state[:, 1] + EPS) - K * state[:, 0]
-        derivative[:, 1] = b * state[:, 0] - M * state[:, 1]
-        return derivative.ravel()
+        # main.rhs приймає одночасно масиви ТТГ і Т4; повертаємо плаский стан solve_ivp.
+        state = flat.reshape(-1, 2).T
+        return np.asarray(model_rhs(_t, state, a, b, K, M, EPS)).T.ravel()
 
     sol = solve_ivp(rhs, (0, float(times.max())), initial.ravel(), dense_output=True, rtol=1e-7, atol=1e-9)
     if not sol.success:
@@ -92,15 +101,15 @@ def predict(df, equilibrium):
 def fitting_problem(df):
     """Ціль: сумарні абсолютні похибки двох гормонів відносно початкової моделі."""
     actual = df[["tsh", "ft4"]].to_numpy(float)
-    base_errors = np.abs(predict(df, [2, 12]) - actual).sum(axis=0)
+    base_errors = np.abs(predict(df, BASE_EQUILIBRIUM) - actual).sum(axis=0)
 
     def loss(equilibrium):
         total_errors = np.abs(predict(df, equilibrium) - actual).sum(axis=0)
         return np.sum(total_errors / base_errors)
 
-    # Два початкові наближення для локального методу Пауелла: (2;12) і медіани
+    # Два початкові наближення для локального методу Пауелла: база і медіани
     # фактичних аналізів. Медіана є лише стартом пошуку, не готовою відповіддю.
-    starts = ([2, 12], [max(0.2, df.tsh.median()), df.ft4.median()])
+    starts = (BASE_EQUILIBRIUM, [max(0.2, df.tsh.median()), df.ft4.median()])
     return loss, starts
 
 def fit(df):
@@ -219,7 +228,7 @@ def save_workbook(result, path):
         summary.merge_cells(start_row=row, start_column=2, end_row=row, end_column=6)
     methods = (("initial", "Початкова модель"), ("fitted_same", "Підібрана: ті самі люди"),
                ("fitted_heldout", "Підібрана: інші люди"), ("previous", "Попередній аналіз"),
-               ("equilibrium", "Рівновага (2;12)"))
+               ("equilibrium", f"Рівновага ({BASE_EQUILIBRIUM[0]:g};{BASE_EQUILIBRIUM[1]:g})"))
     rows = []
     for hormone, label in (("TSH", "ТТГ, мМО/л"), ("FT4", "Вільний Т4, пмоль/л")):
         for key, method in methods:
@@ -306,7 +315,7 @@ def save_workbook(result, path):
     book.save(path)
 
 def run(name, df, subfolder, source):
-    initial = predict(df, [2, 12])
+    initial = predict(df, BASE_EQUILIBRIUM)
     fitted_params, powell_score = fit(df)
     fitted_same = predict(df, fitted_params)
     cv = LeaveOneGroupOut() if name == "MIMIC-IV Demo" else GroupKFold(n_splits=5)
@@ -320,7 +329,7 @@ def run(name, df, subfolder, source):
     print(name, "перебір сітки 101×101 і згущення 61×61...", flush=True)
     grid = grid_check(df)
     previous = df[["tsh0", "ft40"]].to_numpy(float)
-    equilibrium = np.tile([2.0, 12.0], (len(df), 1))
+    equilibrium = np.tile(BASE_EQUILIBRIUM, (len(df), 1))
     predictions = {
         "initial": initial, "fitted_same": fitted_same,
         "fitted_heldout": fitted_heldout, "previous": previous,
@@ -339,7 +348,7 @@ def run(name, df, subfolder, source):
     result = {
         "dataset": name, "source": source, "n_people": int(df.id.nunique()),
         "n_transitions": len(df),
-        "initial_parameters": parameters([2, 12]),
+        "initial_parameters": parameters(BASE_EQUILIBRIUM),
         "fitted_parameters": parameters(fitted_params),
         "validation": ("5 перевірок: щоразу інша група дітей" if name == "Xiong"
                        else "5 перевірок: по черзі інша людина"),
@@ -361,5 +370,12 @@ def run(name, df, subfolder, source):
           "Powell score", round(powell_score, 6))
 
 if __name__ == "__main__":
-    run("Xiong", xiong(), "xiong", "https://doi.org/10.1371/journal.pone.0288863")
-    run("MIMIC-IV Demo", mimic(), "mimic_demo", "https://doi.org/10.13026/dp1f-ex47")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("dataset", nargs="?", default="all",
+                        choices=("xiong", "mimic", "all"),
+                        help="набір для підбору; all запускає обидва")
+    dataset = parser.parse_args().dataset
+    if dataset in ("xiong", "all"):
+        run("Xiong", xiong(), "xiong", "https://doi.org/10.1371/journal.pone.0288863")
+    if dataset in ("mimic", "all"):
+        run("MIMIC-IV Demo", mimic(), "mimic_demo", "https://doi.org/10.13026/dp1f-ex47")

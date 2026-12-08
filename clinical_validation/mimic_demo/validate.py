@@ -1,6 +1,8 @@
 """Порівняти прогноз моделі з повторними аналізами MIMIC-IV Demo."""
 
+import argparse
 from pathlib import Path
+import sys
 
 import matplotlib
 
@@ -12,21 +14,22 @@ from openpyxl.chart import Reference, ScatterChart, Series
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from scipy.integrate import solve_ivp
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from main import BASE_PARAMETERS, REFERENCE_EQUILIBRIUM, rhs
+
 
 FOLDER = Path(__file__).resolve().parent
 DATA = FOLDER / "data" / "pairs.csv"
 RESULT = FOLDER / "results" / "mimic_demo_validation.xlsx"
 PLOTS = FOLDER / "plots"
 FT4_FACTOR = 12.87  # нг/дл -> пмоль/л
-EQUILIBRIUM = (2.0, 12.0)  # ТТГ, FT4 з курсової
-A, B, K, M, EPSILON = 7.2, 0.6, 0.1, 0.1, 24.0  # параметри з курсової
+EQUILIBRIUM = REFERENCE_EQUILIBRIUM  # ТТГ, FT4 з базової моделі
 HORMONES = (("TSH", "ТТГ", "мМО/л"), ("FT4", "Вільний Т4", "пмоль/л"))
 
 
 def model(_time, state):
     """Праві частини рівнянь для ТТГ і вільного Т4."""
-    tsh, ft4 = state
-    return [A / (ft4 + EPSILON) - K * tsh, B * tsh - M * ft4]
+    return rhs(_time, state, **BASE_PARAMETERS)
 
 
 def read_pairs():
@@ -84,7 +87,8 @@ def summarize(comparison):
     rows = []
     for method, column in (("Модель", "model_error"),
                            ("Попередній аналіз", "previous_error"),
-                           ("Рівновага (2; 12)", "equilibrium_error")):
+                           (f"Рівновага ({EQUILIBRIUM[0]:g}; {EQUILIBRIUM[1]:g})",
+                            "equilibrium_error")):
         for hormone, _title, unit in HORMONES:
             data = comparison[comparison.hormone == hormone]
             errors = data[column]
@@ -218,9 +222,12 @@ def write_workbook(pairs, comparison, summary):
     book.save(RESULT)
 
 
-def plot_results(comparison):
+def plot_results(comparison, target="all"):
     PLOTS.mkdir(exist_ok=True)
     for hormone, title, unit in HORMONES:
+        plot_name = "tsh_error" if hormone == "TSH" else "ft4_error"
+        if target not in ("all", plot_name):
+            continue
         points = comparison[comparison.hormone == hormone]
         fig, ax = plt.subplots(figsize=(7, 4.2), constrained_layout=True)
         ax.scatter(points.days, points.model_error, s=46, color="#336B87", zorder=3)
@@ -233,6 +240,9 @@ def plot_results(comparison):
         filename = "tsh_error_vs_days.png" if hormone == "TSH" else "ft4_error_vs_days.png"
         fig.savefig(PLOTS / filename, dpi=170)
         plt.close(fig)
+
+    if target not in ("all", "observed"):
+        return
 
     fig, axes = plt.subplots(1, 2, figsize=(10, 5), constrained_layout=True)
     fig.suptitle("MIMIC-IV Demo: фактичний аналіз і прогноз моделі", fontsize=15)
@@ -251,17 +261,28 @@ def plot_results(comparison):
     plt.close(fig)
 
 
-def main():
+def main(target="all"):
     pairs = read_pairs()
     comparison = compare_visits(pairs)
     summary = summarize(comparison)
-    write_workbook(pairs, comparison, summary)
-    plot_results(comparison)
+    if target in ("all", "excel"):
+        write_workbook(pairs, comparison, summary)
+    if target != "excel":
+        plot_results(comparison, target)
     for method, hormone, _unit, _count, mae, wape in summary:
         print(f"{method:20} {hormone}: MAE {mae:.3f}, WAPE {wape:.1%}")
-    print(f"Таблиця: {RESULT}")
-    print(f"Графіки: {PLOTS}")
+    paths = {"excel": RESULT,
+             "tsh_error": PLOTS / "tsh_error_vs_days.png",
+             "ft4_error": PLOTS / "ft4_error_vs_days.png",
+             "observed": PLOTS / "observed_vs_predicted.png"}
+    for name in (("excel", "tsh_error", "ft4_error", "observed")
+                 if target == "all" else (target,)):
+        print(f"Оновлено: {paths[name]}")
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("target", nargs="?", default="all",
+                        choices=("all", "excel", "tsh_error", "ft4_error", "observed"),
+                        help="all: усі файли; excel: таблиця; інші: відповідний графік")
+    main(parser.parse_args().target)

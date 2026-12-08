@@ -1,32 +1,24 @@
 # Модель ТТГ і вільного Т4
 
-Курсова робота Ірини Наливайко: [PDF](coursework.pdf) і [вихідний текст](coursework.tex).
+Курсова робота Ірини Наливайко: [PDF](coursework.pdf) і [текст LaTeX](coursework.tex).
 Модель описує взаємодію ТТГ і вільного Т4 двома диференціальними рівняннями.
 
-## Що де знаходиться
-
-- `main.py` — чисельні експерименти з моделі та методу Рунге — Кутти.
-- `clinical_validation/xiong/validate.py` — прогноз від T1 і порівняння з T2 та T3 у наборі Xiong; вхідні таблиці в `xiong/data/`.
-- `clinical_validation/mimic_demo/validate.py` — прогноз наступного аналізу за попереднім у MIMIC-IV Demo; вхідні пари в `mimic_demo/data/pairs.csv`.
-- `clinical_validation/calibrate.py` — окремий пробний підбір рівноваги та перевірка на інших людях. Параметри курсової цим скриптом не підібрано.
-- `clinical_validation/*/results/` — таблиці Excel; `clinical_validation/*/plots/` — графіки.
-
-Файли `report_*.png` збережено для складання PDF; поточний `main.py` їх не створює.
-
-Опис клінічних даних, похибок і підбору: [clinical_validation/README.md](clinical_validation/README.md).
-
-## Запуск
+## Швидкий запуск
 
 Потрібен Python 3.11 або новіший. З кореня репозиторію:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
-MPLBACKEND=Agg python3 main.py
-python3 clinical_validation/xiong/validate.py
-python3 clinical_validation/mimic_demo/validate.py
-python3 clinical_validation/calibrate.py
+python3 -m pip install -r requirements.txt
+python3 figures.py --list
+python3 figures.py time-series
+python3 main.py --list
+python3 main.py sensitivity
+python3 clinical_validation/xiong/validate.py t3
+python3 clinical_validation/mimic_demo/validate.py observed
 ```
 
-Перші три скрипти запускаються незалежно. `calibrate.py` довше перебирає сітку можливих рівноваг. Для складання PDF потрібен XeLaTeX: `latexmk -xelatex coursework.tex`.
+Повна інструкція «що змінити → яку команду виконати → який файл оновиться»: [RUNBOOK.md](RUNBOOK.md). У `figures.py` кожен із дев’яти модельних рисунків запускається окремо. У `main.py` зберігаються рівняння, базові параметри та окремі числові перевірки. Клінічні скрипти окремо створюють Excel і PNG для Xiong та MIMIC-IV Demo. `clinical_validation/calibrate.py xiong` або `mimic` запускає пробний підбір рівноваги для одного набору.
+
+Опис клінічних даних і похибок: [clinical_validation/README.md](clinical_validation/README.md). Для складання PDF після оновлення рисунків і тексту потрібен XeLaTeX: `latexmk -xelatex coursework.tex`.

@@ -1,12 +1,17 @@
 """Прогноз ТТГ і FT4 за T1 та порівняння з аналізами T2 і T3."""
 
+import argparse
 from pathlib import Path
+import sys
 import numpy as np
 import pandas as pd
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from scipy.integrate import solve_ivp
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from main import BASE_PARAMETERS, REFERENCE_EQUILIBRIUM, rhs
 
 FOLDER = Path(__file__).resolve().parent
 FILES = ("pone.0288863.s004.xlsx", "pone.0288863.s005.xlsx")
@@ -16,15 +21,13 @@ T3_CHART = FOLDER / "plots" / "t3_observed_vs_predicted.png"
 FT4_TO_PMOL = 12.87
 MINUTES_PER_DAY = 1440
 
-# Демонстраційні параметри й рівновага з курсової.
-A, B, K, M, EPS = 7.2, 0.6, 0.1, 0.1, 24.0
-EQUILIBRIUM = (2.0, 12.0)
+# Ті самі рівняння та параметри, що й на графіках моделі.
+EQUILIBRIUM = REFERENCE_EQUILIBRIUM
 
 
 def model(_t, state):
     """Рівняння з курсової; state = [ТТГ, вільний Т4]."""
-    tsh, ft4 = state
-    return [A / (ft4 + EPS) - K * tsh, B * tsh - M * ft4]
+    return rhs(_t, state, **BASE_PARAMETERS)
 
 
 def hormone_pair(row):
@@ -90,7 +93,7 @@ def plot_t3_comparison(comparison):
     plt.close(fig)
 
 
-def main():
+def main(target="all"):
     rows = []
     for filename in FILES:
         sheets, operation, ids = read_book(FOLDER / "data" / filename)
@@ -131,7 +134,8 @@ def main():
     methods = (
         ("Модель", "absolute_error"),
         ("Попередній аналіз", "previous_absolute_error"),
-        ("Рівновага (2; 12)", "equilibrium_absolute_error"),
+        (f"Рівновага ({EQUILIBRIUM[0]:g}; {EQUILIBRIUM[1]:g})",
+         "equilibrium_absolute_error"),
     )
     summary_rows = []
     for (visit, hormone, unit), group in comparison.groupby(
@@ -147,18 +151,26 @@ def main():
                 if observed_total else np.nan,
             })
     summary = pd.DataFrame(summary_rows)
-    RESULT.parent.mkdir(exist_ok=True)
-    CHART.parent.mkdir(exist_ok=True)
-    plot_errors(comparison)
-    plot_t3_comparison(comparison)
-    with pd.ExcelWriter(RESULT) as writer:
-        comparison.to_excel(writer, sheet_name="Comparison", index=False)
-        summary.to_excel(writer, sheet_name="Summary", index=False)
+    if target in ("all", "excel"):
+        RESULT.parent.mkdir(exist_ok=True)
+        with pd.ExcelWriter(RESULT) as writer:
+            comparison.to_excel(writer, sheet_name="Comparison", index=False)
+            summary.to_excel(writer, sheet_name="Summary", index=False)
+    if target in ("all", "error"):
+        CHART.parent.mkdir(exist_ok=True)
+        plot_errors(comparison)
+    if target in ("all", "t3"):
+        T3_CHART.parent.mkdir(exist_ok=True)
+        plot_t3_comparison(comparison)
     print(summary.to_string(index=False, float_format=lambda x: f"{x:.3f}"))
-    print(f"Таблиця: {RESULT}")
-    print(f"Графік: {CHART}")
-    print(f"Порівняння T3: {T3_CHART}")
+    paths = {"excel": RESULT, "error": CHART, "t3": T3_CHART}
+    for name in (("excel", "error", "t3") if target == "all" else (target,)):
+        print(f"Оновлено: {paths[name]}")
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("target", nargs="?", default="all",
+                        choices=("all", "excel", "error", "t3"),
+                        help="all: усі файли; excel: таблиця; error: похибка; t3: факт і прогноз")
+    main(parser.parse_args().target)
