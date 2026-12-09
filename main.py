@@ -285,7 +285,7 @@ def show_step_check():
 REPORTS = {
     "baseline": ("базовий розв'язок і рівновага", show_baseline),
     "solver-check": ("зіставлення RK4/RK45 та порядок RK4", show_solver_check),
-    "initial-states": ("показники для чотирьох початкових станів", show_initial_states),
+    "initial-states": ("показники для заданих початкових станів", show_initial_states),
     "k-regimes": ("максимуми Т4 для трьох режимів k", show_k_regimes),
     "epsilon": ("рівновага і час повернення при зміні eps", show_epsilon),
     "sensitivity": ("чутливість і час повернення при зміні параметрів", show_sensitivity),
@@ -306,6 +306,21 @@ def number_list(value):
     return numbers
 
 
+def state_list(value):
+    """Прочитати пари ТТГ:Т4, розділені комами."""
+    import argparse
+
+    try:
+        states = tuple(tuple(float(number) for number in pair.split(":"))
+                       for pair in value.split(","))
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("потрібні пари ТТГ:Т4 через кому") from exc
+    if not states or any(len(pair) != 2 or any(not np.isfinite(n) or n < 0 for n in pair)
+                         for pair in states):
+        raise argparse.ArgumentTypeError("потрібні невід'ємні пари ТТГ:Т4 через кому")
+    return states
+
+
 def apply_demo_options(args, parser):
     """Тимчасові параметри лише на час цього запуску; код і PDF не змінюються."""
     global REFERENCE_EQUILIBRIUM, INITIAL_STATE, INITIAL_STATES
@@ -314,6 +329,7 @@ def apply_demo_options(args, parser):
     previous_equilibrium = REFERENCE_EQUILIBRIUM
     previous_params = BASE_PARAMETERS.copy()
     previous_initial = INITIAL_STATE
+    previous_states = INITIAL_STATES
     previous_k_values, previous_eps_values = K_REGIMES, EPS_VALUES
     previous_change, previous_days, previous_step = RELATIVE_CHANGE, TIME_END, TIME_STEP
     if args.keep_equilibrium and (args.a is not None or args.b is not None):
@@ -333,13 +349,17 @@ def apply_demo_options(args, parser):
         changed = True
     REFERENCE_EQUILIBRIUM = tuple(map(float, equilibrium(**BASE_PARAMETERS)))
 
+    if args.states is not None:
+        INITIAL_STATES = args.states
+        changed = True
     if args.x0 is not None or args.y0 is not None:
         initial = (INITIAL_STATE[0] if args.x0 is None else args.x0,
                    INITIAL_STATE[1] if args.y0 is None else args.y0)
         if any(not np.isfinite(v) or v < 0 for v in initial):
             parser.error("початкові концентрації мають бути невід'ємними")
         INITIAL_STATE = initial
-        INITIAL_STATES = (initial, *INITIAL_STATES[1:])
+        if args.states is None:
+            INITIAL_STATES = (initial, *INITIAL_STATES[1:])
         changed = True
     for name, value in (("k_values", args.k_values), ("eps_values", args.eps_values)):
         if value is not None:
@@ -363,6 +383,15 @@ def apply_demo_options(args, parser):
             parser.error("--step має бути додатним числом")
         TIME_STEP = args.step
         changed = True
+    changed = (
+        any(not np.isclose(previous_params[name], BASE_PARAMETERS[name]) for name in previous_params)
+        or previous_initial != INITIAL_STATE
+        or previous_states != INITIAL_STATES
+        or previous_k_values != K_REGIMES or previous_eps_values != EPS_VALUES
+        or not np.isclose(previous_change, RELATIVE_CHANGE)
+        or not np.isclose(previous_days, TIME_END)
+        or not np.isclose(previous_step, TIME_STEP)
+    )
     if changed:
         print("Пробний запуск: зміни діють лише до завершення цієї команди")
         for name, value in BASE_PARAMETERS.items():
@@ -370,6 +399,8 @@ def apply_demo_options(args, parser):
                 print(f"  {name}: {previous_params[name]:.6g} → {value:.6g}")
         if previous_initial != INITIAL_STATE:
             print(f"  Початковий стан: {previous_initial} → {INITIAL_STATE}")
+        if previous_states != INITIAL_STATES:
+            print(f"  Стани для порівняння: {previous_states} → {INITIAL_STATES}")
         if previous_k_values != K_REGIMES:
             print(f"  Значення k: {previous_k_values} → {K_REGIMES}")
         if previous_eps_values != EPS_VALUES:
@@ -394,6 +425,7 @@ if __name__ == "__main__":
         parser.add_argument(f"--{name}", type=float, help=f"тимчасово змінити {name}")
     parser.add_argument("--x0", type=float, help="початковий ТТГ")
     parser.add_argument("--y0", type=float, help="початковий вільний Т4")
+    parser.add_argument("--states", type=state_list, help="початкові пари ТТГ:Т4 через кому")
     parser.add_argument("--k-values", type=number_list, help="значення k через кому")
     parser.add_argument("--eps-values", type=number_list, help="значення eps через кому")
     parser.add_argument("--change", type=float, help="відносна зміна, наприклад 0.2 = ±20%%")
