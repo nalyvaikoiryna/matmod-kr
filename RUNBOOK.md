@@ -105,7 +105,24 @@ dy/dt = b*x - m*y
 | `clearance` | Незалежна зміна `k` та `m` | `report_clearance_effect.png` |
 | `compare` | Початкова й змінена траєкторії разом; потрібен пробний параметр | `demo_comparison.png` |
 
-Наприклад, `python3 figures.py phase` створить `demo/report_phase_portrait.png`. Для пробного рисунка в іншій папці: `python3 figures.py phase --output-dir /private/tmp/proba`. Лише якщо ти **свідомо оновлюєш рисунки курсової**, додай `--report`: `python3 figures.py phase --report` змінить відповідний PNG у корені `kr`, а `python3 figures.py all --report` відновить усі дев’ять рисунків. `--report` не можна поєднати з пробними параметрами.
+Для проби скопіюй команду потрібного графіка й зміни число. Програма друкує **що змінилося**, **назву графіка** та **шлях до PNG** у `demo/`:
+
+```bash
+python3 figures.py time-series --k 0.2
+python3 figures.py deviation --x0 3 --y0 14
+python3 figures.py phase --x0 3 --y0 14
+python3 figures.py initial-tsh --x0 3 --y0 14
+python3 figures.py initial-ft4 --x0 3 --y0 14
+python3 figures.py k-regimes --k-values 0.1,0.2,0.3
+python3 figures.py eps --eps-values 12,24,36
+python3 figures.py production --change 0.3
+python3 figures.py clearance --change 0.3
+python3 figures.py compare --k 0.2
+```
+
+Наприклад, після `k-regimes` відкрий `demo/report_k_regimes.png` командою `open demo/report_k_regimes.png`. Кожен пробний запуск перезаписує **лише свій PNG у `demo/`**. Для всіх дев’яти рисунків разом: `python3 figures.py all --days 60`.
+
+Для пробного рисунка в іншій папці: `python3 figures.py phase --output-dir /private/tmp/proba`. Лише якщо ти **свідомо оновлюєш рисунки курсової**, додай `--report`: `python3 figures.py phase --report` змінить відповідний PNG у корені `kr`, а `python3 figures.py all --report` відновить усі дев’ять рисунків. `--report` не можна поєднати з пробними параметрами.
 
 Для збільшених відхилень межі осей задано в `TSH_ZOOM` і `FT4_ZOOM` на початку `figures.py`. Якщо нові параметри виводять лінії за межі кадру, зміни ці межі.
 
@@ -142,10 +159,6 @@ python3 main.py k-regimes --a 7.2 --b 0.6 --m 0.1 --eps 24 --x0 2.2 --y0 12 --k-
 ```bash
 python3 main.py epsilon --a 7.2 --b 0.6 --k 0.1 --m 0.1 --eps-values 12,24,48 --days 120 --step 0.1
 ```
-
-У `k-regimes` тепер показано максимуми **обох** гормонів. За стандартної початкової пари максимум ТТГ припадає на початок (`2,2` на 0 добу), а Т4 спершу зростає і досягає піка пізніше. Для кожного `k` код перераховує `a`, щоб рівновага залишилася спільною `(2; 12)`.
-
-У `epsilon` кожен рядок має **свою** рівновагу `x*`, `y*`. `G = ab/(y* + eps)²` характеризує лінійний зв’язок поблизу неї, а `ω = √(G − (k−m)²/4)` — кутова частота малих затухаючих коливань у рад/добу. Це не ще один гормон і не швидкість зростання Т4. Якщо `ω² ≤ 0`, коливальної частоти немає і в таблиці буде `nan`.
 
 **Чутливість:** `--change 0.2` означає зміну кожного параметра окремо на ±20%. Початкова пара тут також не використовується.
 

@@ -269,17 +269,6 @@ def compare(path):
         ax.legend(fontsize=8, loc="best")
     finish(fig, path)
 
-    changed_names = [
-        f"{name}: {number(BASELINE_PARAMETERS[name])} → {number(BASE_PARAMETERS[name])}"
-        for name in ("a", "b", "k", "m", "eps")
-        if not np.isclose(BASELINE_PARAMETERS[name], BASE_PARAMETERS[name])
-    ]
-    if not np.allclose(BASELINE_INITIAL, INITIAL_STATE):
-        changed_names.append(
-            f"початковий стан: ({number(BASELINE_INITIAL[0])}; {number(BASELINE_INITIAL[1])})"
-            f" → ({number(INITIAL_STATE[0])}; {number(INITIAL_STATE[1])})"
-        )
-    print("Змінено:", "; ".join(changed_names) if changed_names else "значення збігаються з базовими")
     print("Рівновага:",
           f"({number(BASELINE_EQUILIBRIUM[0])}; {number(BASELINE_EQUILIBRIUM[1])})"
           f" → ({number(REFERENCE_EQUILIBRIUM[0])}; {number(REFERENCE_EQUILIBRIUM[1])})")
@@ -409,23 +398,39 @@ def main():
         if all(getattr(args, name) is None for name in
                ("a", "b", "k", "m", "eps", "x0", "y0")):
             parser.error("для compare зміни хоча б один параметр, наприклад --k 0.2")
+    old_params = BASE_PARAMETERS.copy()
+    old_initial, old_k_values, old_eps_values = INITIAL_STATE, K_REGIMES, EPS_VALUES
+    old_change, old_days, old_steps = CHANGE_FACTORS[2] - 1, T_SPAN[1], N_STEPS
     demo = apply_demo_options(args, parser)
     if args.report and (demo or args.output_dir is not None):
         parser.error("--report використовуй без пробних параметрів і без --output-dir")
     root = Path(__file__).resolve().parent
     output_dir = args.output_dir or (root if args.report else root / "demo")
     output_dir.mkdir(parents=True, exist_ok=True)
+    changes = [f"{key}: {number(old_params[key])} → {number(BASE_PARAMETERS[key])}"
+               for key in old_params if not np.isclose(old_params[key], BASE_PARAMETERS[key])]
+    if old_initial != INITIAL_STATE:
+        changes.append(f"початок: {old_initial} → {INITIAL_STATE}")
+    for label, old, new in (("k-values", old_k_values, K_REGIMES),
+                            ("eps-values", old_eps_values, EPS_VALUES)):
+        if old != new:
+            changes.append(f"{label}: {old} → {new}")
+    if not np.isclose(old_change, CHANGE_FACTORS[2] - 1):
+        changes.append(f"change: {number(old_change)} → {number(CHANGE_FACTORS[2] - 1)}")
+    if not np.isclose(old_days, T_SPAN[1]):
+        changes.append(f"days: {number(old_days)} → {number(T_SPAN[1])}")
+    if old_steps != N_STEPS:
+        changes.append(f"кроків RK4: {old_steps} → {N_STEPS}")
     if demo:
-        values = ", ".join(f"{name}={BASE_PARAMETERS[name]:.6g}" for name in ("a", "b", "k", "m", "eps"))
-        print(f"Пробний запуск; {values}")
-        print(f"Рівновага: ({REFERENCE_EQUILIBRIUM[0]:.6g}; {REFERENCE_EQUILIBRIUM[1]:.6g})")
+        print("Змінено:", "; ".join(changes) if changes else "значення збігаються з базовими")
     # `all` відтворює дев'ять рисунків курсової; порівняння запускають окремо.
     names = [name for name in TARGETS if name != "compare"] if args.name == "all" else [args.name]
     for name in names:
         filename, _, draw = TARGETS[name]
         path = output_dir / filename
         draw(path)
-        print(f"Створено: {path}")
+        verb = "Оновлено рисунок" if args.report else ("Змінено графік" if changes else "Створено графік")
+        print(f"{verb} {name}: {path}")
 
 
 if __name__ == "__main__":

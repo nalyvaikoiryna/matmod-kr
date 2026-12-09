@@ -216,12 +216,9 @@ def show_k_regimes():
         params["k"] = k
         params["a"] = k * x_star * (y_star + params["eps"])
         t, values = trajectory(params)
-        tsh_max = np.argmax(values[:, 0])
-        ft4_max = np.argmax(values[:, 1])
-        rows.append({"k": k, "a": params["a"],
-                     "Макс. ТТГ": values[tsh_max, 0], "Час ТТГ, діб": t[tsh_max],
-                     "Макс. Т4": values[ft4_max, 1], "Час Т4, діб": t[ft4_max]})
-    print(f"Для кожного k перераховано a; рівновага спільна: ({x_star:.6g}; {y_star:.6g}).")
+        maximum = np.argmax(values[:, 1])
+        rows.append({"k": k, "a": params["a"], "Макс. Т4": values[maximum, 1],
+                     "Час максимуму, діб": t[maximum]})
     print(pd.DataFrame(rows).round(6).to_string(index=False))
 
 
@@ -233,10 +230,9 @@ def show_epsilon():
         x_star, y_star = equilibrium(**params)
         g = params["a"] * params["b"] / (y_star + eps) ** 2
         omega_sq = g - (params["k"] - params["m"]) ** 2 / 4
-        rows.append({"eps": eps, "x*": x_star, "y*": y_star, "G, доба^-2": g,
-                     "ω, рад/добу": np.sqrt(omega_sq) if omega_sq > 0 else np.nan,
+        rows.append({"eps": eps, "x*": x_star, "y*": y_star, "G": g,
+                     "omega": np.sqrt(omega_sq) if omega_sq > 0 else np.nan,
                      "Повернення, діб": return_time(params)})
-    print("ω — кутова частота малих затухаючих коливань поблизу рівноваги; це не концентрація гормону.")
     print(pd.DataFrame(rows).round(6).to_string(index=False))
 
 
@@ -290,8 +286,8 @@ REPORTS = {
     "baseline": ("базовий розв'язок і рівновага", show_baseline),
     "solver-check": ("зіставлення RK4/RK45 та порядок RK4", show_solver_check),
     "initial-states": ("показники для заданих початкових станів", show_initial_states),
-    "k-regimes": ("максимуми ТТГ і Т4 для режимів k", show_k_regimes),
-    "epsilon": ("рівновага, частота і час повернення при зміні eps", show_epsilon),
+    "k-regimes": ("максимуми Т4 для трьох режимів k", show_k_regimes),
+    "epsilon": ("рівновага і час повернення при зміні eps", show_epsilon),
     "sensitivity": ("чутливість і час повернення при зміні параметрів", show_sensitivity),
     "step-check": ("RK4: найбільша різниця між кроками h та h/2", show_step_check),
 }
@@ -417,7 +413,7 @@ def apply_demo_options(args, parser):
         if any(not np.isclose(previous_params[name], BASE_PARAMETERS[name]) for name in previous_params):
             old_x, old_y = previous_equilibrium
             x_star, y_star = REFERENCE_EQUILIBRIUM
-            print(f"  Базова рівновага: ({old_x:.6g}; {old_y:.6g}) → ({x_star:.6g}; {y_star:.6g})")
+            print(f"  Рівновага: ({old_x:.6g}; {old_y:.6g}) → ({x_star:.6g}; {y_star:.6g})")
 
 
 if __name__ == "__main__":
