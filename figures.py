@@ -6,6 +6,7 @@ python3 figures.py time-series --k 0.2 (пробний PNG у demo/).
 """
 
 import argparse
+import hashlib
 from itertools import cycle
 import os
 from pathlib import Path
@@ -407,27 +408,43 @@ def main():
     root = Path(__file__).resolve().parent
     output_dir = args.output_dir or (root if args.report else root / "demo")
     output_dir.mkdir(parents=True, exist_ok=True)
-    changes = [f"{key}: {number(old_params[key])} → {number(BASE_PARAMETERS[key])}"
-               for key in old_params if not np.isclose(old_params[key], BASE_PARAMETERS[key])]
-    if old_initial != INITIAL_STATE:
-        changes.append(f"початок: {old_initial} → {INITIAL_STATE}")
+    changes, tags = [], []
+    for key in old_params:
+        if not np.isclose(old_params[key], BASE_PARAMETERS[key]):
+            changes.append(f"{key}: {number(old_params[key])} → {number(BASE_PARAMETERS[key])}")
+            tags.append(f"{key}-{BASE_PARAMETERS[key]:g}")
+    for key, old, new in (("x0", old_initial[0], INITIAL_STATE[0]),
+                          ("y0", old_initial[1], INITIAL_STATE[1])):
+        if not np.isclose(old, new):
+            changes.append(f"{key}: {number(old)} → {number(new)}")
+            tags.append(f"{key}-{new:g}")
     for label, old, new in (("k-values", old_k_values, K_REGIMES),
                             ("eps-values", old_eps_values, EPS_VALUES)):
         if old != new:
             changes.append(f"{label}: {old} → {new}")
+            tags.append(f"{label}-{'_'.join(f'{value:g}' for value in new)}")
     if not np.isclose(old_change, CHANGE_FACTORS[2] - 1):
         changes.append(f"change: {number(old_change)} → {number(CHANGE_FACTORS[2] - 1)}")
+        tags.append(f"change-{CHANGE_FACTORS[2] - 1:g}")
     if not np.isclose(old_days, T_SPAN[1]):
         changes.append(f"days: {number(old_days)} → {number(T_SPAN[1])}")
+        tags.append(f"days-{T_SPAN[1]:g}")
     if old_steps != N_STEPS:
         changes.append(f"кроків RK4: {old_steps} → {N_STEPS}")
-    if demo:
-        print("Змінено:", "; ".join(changes) if changes else "значення збігаються з базовими")
+        if args.step is not None:
+            tags.append(f"step-{args.step:g}")
+    if changes:
+        print("Змінено:", "; ".join(changes))
+    suffix = "__".join(tags)
+    if len(suffix) > 120:
+        suffix = suffix[:100] + "__" + hashlib.sha256(suffix.encode()).hexdigest()[:8]
     # `all` відтворює дев'ять рисунків курсової; порівняння запускають окремо.
     names = [name for name in TARGETS if name != "compare"] if args.name == "all" else [args.name]
     for name in names:
         filename, _, draw = TARGETS[name]
-        path = output_dir / filename
+        base = Path(filename)
+        named_file = f"{base.stem}__{suffix}{base.suffix}" if suffix and not args.report else filename
+        path = output_dir / named_file
         draw(path)
         verb = "Оновлено рисунок" if args.report else ("Змінено графік" if changes else "Створено графік")
         print(f"{verb} {name}: {path}")
